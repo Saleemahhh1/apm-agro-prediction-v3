@@ -413,6 +413,26 @@ router.post("/wallet-login/verify", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
+router.delete("/account", requireAuth, async (req, res, next) => {
+  try {
+    const confirmation = String(req.body?.confirmation || "");
+    const password = String(req.body?.password || "");
+    if (confirmation !== "DELETE MY APM ACCOUNT") {
+      return res.status(400).json({ message: "Type DELETE MY APM ACCOUNT exactly to confirm deletion." });
+    }
+    if (!password || Buffer.byteLength(password, "utf8") > 72) {
+      return res.status(400).json({ message: "Enter your current account password to continue." });
+    }
+    const user = await User.findById(req.user.id).select("+passwordHash");
+    if (!user) return res.status(404).json({ message: "APM account not found." });
+    const validPassword = await bcrypt.compare(password, user.passwordHash);
+    if (!validPassword) return res.status(401).json({ message: "The current password is incorrect. No account data was deleted." });
+    await User.deleteOne({ _id: user._id });
+    res.clearCookie(cookieName(), { ...cookieOptions(), maxAge: undefined });
+    return res.json({ message: "Your APM account data has been deleted. Your blockchain wallet and on-chain assets are not deleted or recoverable by APM." });
+  } catch (error) { next(error); }
+});
+
 router.delete("/wallet-link", requireAuth, async (req, res, next) => {
   try {
     req.user.walletAddress = undefined;
