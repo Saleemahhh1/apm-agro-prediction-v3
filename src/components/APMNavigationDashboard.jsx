@@ -88,10 +88,64 @@ const ITEMS = [
   { id: "global", title: "Global Commodity Benchmark", description: "International commodity benchmarks", icon: "🌍" },
   { id: "ai", title: "AI Assistant", description: "Agricultural market questions and insights", icon: "✦" },
   { id: "watchlist", title: "Watchlist", description: "Keep track of favorite commodities and markets", icon: "☆" },
+  { id: "leaderboard", title: "Leaderboard & Achievements", description: "Daily and weekly rankings, levels and prediction badges", icon: "🏆" },
   { id: "explorer", title: "Explorer", description: "Check blockchain transaction status", icon: "⌕" },
   { id: "private", title: "Account & Private", description: "Wallet ownership, recovery guidance and account security", icon: "🔐" },
   { id: "notifications", title: "Notifications & Alerts", description: "Your market and account alert preferences", icon: "🔔" }
 ];
+
+function LeaderboardPanel({ account, profile }) {
+  const [data, setData] = useState(null);
+  const [period, setPeriod] = useState("daily");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const load = async () => {
+    setLoading(true); setError("");
+    try { setData(await authApi.getLeaderboard()); }
+    catch (err) { setError(err.message || "Verified leaderboard data is not available yet."); }
+    finally { setLoading(false); }
+  };
+
+  useEffect(() => { void load(); }, []);
+  const wallet = String(profile?.walletAddress || account || "").toLowerCase();
+  const myProfile = data?.profiles?.find(row => row.walletAddress === wallet);
+  const rows = period === "daily" ? data?.daily : data?.sevenDays;
+
+  const tierStyle = tier => tier === "Gold"
+    ? "border-apmGold/35 bg-apmGold/10 text-apmGold"
+    : tier === "Silver" ? "border-slate-300/25 bg-slate-300/10 text-slate-200"
+    : tier === "Bronze" ? "border-orange-400/25 bg-orange-400/10 text-orange-200"
+    : "border-white/10 bg-white/5 text-white/50";
+
+  return <div className="space-y-5">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><p className="text-sm text-white/65">Rankings are calculated from resolved on-chain predictions. Stake size does not increase points.</p><p className="mt-1 text-[11px] text-white/35">Only email-verified APM accounts with a linked wallet are eligible.</p></div>
+      <button onClick={() => void load()} disabled={loading} className="rounded-lg border border-apmGold/40 px-4 py-2 text-xs font-bold text-apmGold disabled:opacity-50">{loading ? "Updating…" : "Refresh rankings"}</button>
+    </div>
+    {error && <div role="status" className="rounded-xl border border-apmGold/20 bg-apmGold/[.05] p-4 text-sm leading-6 text-white/65">{error} Rankings will appear after the BNB Chain indexer is configured and verified. No sample or fabricated rankings are displayed.</div>}
+    {loading && !data && <p className="rounded-xl border border-white/10 p-5 text-sm text-white/50">Checking verified BNB Chain results…</p>}
+    {data && <>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="rounded-xl border border-white/10 bg-black/20 p-3"><p className="text-[10px] uppercase tracking-wider text-white/40">Markets indexed</p><p className="mt-1 text-xl font-bold text-white">{data.marketCount}</p></div>
+        <div className="rounded-xl border border-white/10 bg-black/20 p-3"><p className="text-[10px] uppercase tracking-wider text-white/40">Chain</p><p className="mt-1 text-xl font-bold text-white">BNB · {data.chainId}</p></div>
+        <div className="rounded-xl border border-white/10 bg-black/20 p-3"><p className="text-[10px] uppercase tracking-wider text-white/40">Updated</p><p className="mt-1 text-sm font-semibold text-white">{data.generatedAt ? new Date(data.generatedAt).toLocaleString() : "—"}</p></div>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button onClick={() => setPeriod("daily")} aria-pressed={period === "daily"} className={`rounded-lg border px-4 py-2 text-xs font-bold ${period === "daily" ? "border-apmGold/50 bg-apmGold/10 text-apmGold" : "border-white/10 text-white/55"}`}>Today</button>
+        <button onClick={() => setPeriod("sevenDays")} aria-pressed={period === "sevenDays"} className={`rounded-lg border px-4 py-2 text-xs font-bold ${period === "sevenDays" ? "border-apmGold/50 bg-apmGold/10 text-apmGold" : "border-white/10 text-white/55"}`}>Past 7 days</button>
+      </div>
+      {rows?.length ? <div className="overflow-x-auto rounded-xl border border-white/10"><table className="w-full min-w-[520px] text-left text-sm"><thead className="bg-white/[.035] text-[10px] uppercase tracking-wider text-white/40"><tr><th className="p-3">Rank</th><th className="p-3">Member</th><th className="p-3">Points</th><th className="p-3">Correct</th><th className="p-3">Accuracy</th><th className="p-3">Level</th></tr></thead><tbody>{rows.map(row => <tr key={row.walletAddress} className="border-t border-white/10"><td className="p-3 font-bold text-apmGold">#{row.rank}</td><td className="p-3 font-semibold text-white">{row.displayName}</td><td className="p-3">{row.points}</td><td className="p-3">{row.correct}</td><td className="p-3">{row.accuracy}%</td><td className="p-3"><span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold ${tierStyle(row.tier)}`}>{row.tier}</span></td></tr>)}</tbody></table></div> : <p className="rounded-xl border border-dashed border-white/15 p-5 text-sm text-white/45">No resolved eligible predictions in this period yet.</p>}
+      <div className="rounded-xl border border-apmGold/20 bg-apmGold/[.04] p-4">
+        <h3 className="text-sm font-bold text-apmGold">My Leaderboard Profile</h3>
+        {!wallet ? <p className="mt-2 text-xs leading-5 text-white/55">Connect and link your wallet to your verified APM account to view your achievements.</p>
+          : !myProfile ? <p className="mt-2 text-xs leading-5 text-white/55">No eligible resolved predictions found for this linked wallet yet.</p>
+          : <><div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">{[["All-time rank", "#" + myProfile.rank],["Points",myProfile.points],["Correct",myProfile.correct],["Accuracy",myProfile.accuracy + "%"]].map(([label,value])=><div key={label} className="rounded-lg border border-white/10 bg-black/20 p-3"><p className="text-[10px] text-white/40">{label}</p><p className="mt-1 text-lg font-bold text-white">{value}</p></div>)}</div><div className="mt-3 flex flex-wrap gap-2">{myProfile.badges.map(badge=><span key={badge} className="rounded-full border border-apmGold/25 bg-apmGold/10 px-3 py-1.5 text-[10px] font-semibold text-apmGold">🏅 {badge}</span>)}</div></>}
+      </div>
+      <p className="text-[10px] leading-5 text-white/35">Scoring: 10 points per correct resolved prediction. Predictions on both outcomes of the same market are excluded. Refunded markets are excluded. Tiers: Gold top 3, Silver ranks 4–10, Bronze ranks 11–25.</p>
+    </>}
+  </div>;
+}
 
 function ProfilePanel({ profile, account }) {
   return <div className="grid gap-3 sm:grid-cols-2">
@@ -189,6 +243,7 @@ export default function APMNavigationDashboard({ account, profile, onProfileUpda
       {active === "global" && <GlobalCommodityPrices />}
       {active === "ai" && <><AIHelper address={account} /><p className="mt-3 text-[11px] text-apmGold/70">AI response service is not connected to the production backend yet; the current assistant component is a UI placeholder.</p></>}
       {active === "watchlist" && <WatchlistPanel account={account || profile?.email} markets={markets} />}
+      {active === "leaderboard" && <LeaderboardPanel account={account} profile={profile} />}
       {active === "explorer" && <ExplorerPanel />}
       {active === "private" && <><WalletSecurityCenter account={account} profile={profile} onProfileUpdated={onProfileUpdated} /><PasswordChangePanel /><AccountDeletionPanel /><div className="mt-4 rounded-xl border border-apmGold/15 bg-apmGold/[.04] p-4 text-xs leading-5 text-white/60"><strong className="text-apmGold">Private wallet backup reminder:</strong> APM-Agro never collects or stores seed phrases or private keys. Keep your recovery phrase offline in a secure location you control. Email password reset restores the APM login only; it cannot recover a self-custody wallet or its funds.</div></>}
       {active === "notifications" && <div className="space-y-3"><p className="text-sm leading-6 text-white/55">Notification controls will be enabled after the notification service is connected to the backend.</p>{["Commodity price movements","Prediction market updates","Transaction confirmations","Account security notices"].map(label => <div key={label} className="flex items-center justify-between rounded-xl border border-white/10 p-3"><span className="text-sm text-white/75">{label}</span><span className="rounded-full bg-apmGold/10 px-2.5 py-1 text-[10px] text-apmGold">Coming soon</span></div>)}</div>}
