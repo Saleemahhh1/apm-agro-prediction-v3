@@ -94,6 +94,8 @@ app.use("/api/auth/password-change/request", authActionLimiter(60 * 60 * 1000, 5
 app.use("/api/auth/password-change/confirm", authActionLimiter(15 * 60 * 1000, 10));
 app.use("/api/auth/wallet-login/challenge", authActionLimiter(15 * 60 * 1000, 5));
 app.use("/api/auth/wallet-login/verify", authActionLimiter(15 * 60 * 1000, 5));
+app.use("/api/auth/wallet-link/challenge", authActionLimiter(15 * 60 * 1000, 5));
+app.use("/api/auth/wallet-link/verify", authActionLimiter(15 * 60 * 1000, 5));
 app.use("/api/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false }), authRoutes);
 
 app.use((err, _req, res, _next) => {
