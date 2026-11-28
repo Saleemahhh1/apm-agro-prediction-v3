@@ -1,7 +1,7 @@
 import { Router } from "express";
 
 const router = Router();
-let cached = { value: null, expiresAt: 0 };
+let cached = { key: null, value: null, expiresAt: 0 };
 
 const COINGECKO_BASE_URL = "https://api.coingecko.com/api/v3";
 const CACHE_TTL_MS = 60_000;
@@ -11,13 +11,14 @@ function validQuote(value) {
 }
 
 router.get("/quotes", async (_req, res) => {
-  if (cached.value && cached.expiresAt > Date.now()) {
+  const apmCoinGeckoId = String(process.env.COINGECKO_APM_ID || "").trim();
+  const cacheKey = apmCoinGeckoId;
+  if (cached.key === cacheKey && cached.value && cached.expiresAt > Date.now()) {
     return res.json({ ...cached.value, cached: true });
   }
 
   // CoinGecko IDs are used instead of ticker symbols to avoid ambiguous asset matches.
   // APM remains unavailable until its verified CoinGecko listing ID is configured.
-  const apmCoinGeckoId = String(process.env.COINGECKO_APM_ID || "").trim();
   const ids = ["binancecoin", ...(apmCoinGeckoId ? [apmCoinGeckoId] : [])];
 
   try {
@@ -66,11 +67,11 @@ router.get("/quotes", async (_req, res) => {
       }
     };
 
-    cached = { value: result, expiresAt: Date.now() + CACHE_TTL_MS };
+    cached = { key: cacheKey, value: result, expiresAt: Date.now() + CACHE_TTL_MS };
     return res.json({ ...result, cached: false });
   } catch (error) {
     console.error("CoinGecko market quote provider error:", error.message);
-    if (cached.value) return res.json({ ...cached.value, cached: true, stale: true });
+    if (cached.key === cacheKey && cached.value) return res.json({ ...cached.value, cached: true, stale: true });
     return res.status(502).json({ message: "Market price provider is temporarily unavailable." });
   }
 });
