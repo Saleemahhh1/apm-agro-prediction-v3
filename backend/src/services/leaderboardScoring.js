@@ -57,17 +57,24 @@ export function buildLeaderboard({ bets = [], now = Date.now(), profiles = [] } 
       resolvedPredictions: 0,
       streakDays: new Set(),
       resolutionDays: new Set(),
+      pointsByDay: {},
+      correctByDay: {},
+      incorrectByDay: {},
       lastResolvedAt: 0
     };
     record.resolvedPredictions += 1;
-    record.resolutionDays.add(utcDay(entry.resolvedAt));
+    const day = utcDay(entry.resolvedAt);
+    record.resolutionDays.add(day);
     record.lastResolvedAt = Math.max(record.lastResolvedAt, entry.resolvedAt);
     if (correct) {
       record.correct += 1;
       record.points += 10;
-      record.streakDays.add(utcDay(entry.resolvedAt));
+      record.pointsByDay[day] = (record.pointsByDay[day] || 0) + 10;
+      record.correctByDay[day] = (record.correctByDay[day] || 0) + 1;
+      record.streakDays.add(day);
     } else {
       record.incorrect += 1;
+      record.incorrectByDay[day] = (record.incorrectByDay[day] || 0) + 1;
     }
     users.set(entry.wallet, record);
   }
@@ -104,6 +111,45 @@ export function buildLeaderboard({ bets = [], now = Date.now(), profiles = [] } 
     };
   }).sort((a, b) => b.points - a.points || b.accuracy - a.accuracy || b.correct - a.correct || a.walletAddress.localeCompare(b.walletAddress));
 
+  // Preserve a compact 30-day all-time rank history for each member profile.
+  const historyStart = Date.parse(utcDay(now) + "T00:00:00.000Z") - 29 * DAY_MS;
+  const historyDates = [...new Set([...users.values()].flatMap(record => [...record.resolutionDays]))]
+    .filter(day => Date.parse(day + "T00:00:00.000Z") >= historyStart && Date.parse(day + "T00:00:00.000Z") <= now)
+    .sort();
+  const historyTotals = new Map([...users.values()].map(record => {
+    const recentPoints = historyDates.reduce((sum, day) => sum + (record.pointsByDay[day] || 0), 0);
+    const recentCorrect = historyDates.reduce((sum, day) => sum + (record.correctByDay[day] || 0), 0);
+    const recentIncorrect = historyDates.reduce((sum, day) => sum + (record.incorrectByDay[day] || 0), 0);
+    return [record.walletAddress, {
+      points: record.points - recentPoints,
+      correct: record.correct - recentCorrect,
+      incorrect: record.incorrect - recentIncorrect
+    }];
+  }));
+  const rankingHistory = new Map([...users.keys()].map(wallet => [wallet, []]));
+  for (const day of historyDates) {
+    for (const record of users.values()) {
+      const totals = historyTotals.get(record.walletAddress);
+      totals.points += record.pointsByDay[day] || 0;
+      totals.correct += record.correctByDay[day] || 0;
+      totals.incorrect += record.incorrectByDay[day] || 0;
+    }
+    const ranked = [...users.keys()].map(wallet => {
+      const totals = historyTotals.get(wallet);
+      const accuracy = totals.correct + totals.incorrect
+        ? totals.correct / (totals.correct + totals.incorrect)
+        : 0;
+      return { wallet, points: totals.points, accuracy, correct: totals.correct };
+    }).sort((a, b) => b.points - a.points || b.accuracy - a.accuracy || b.correct - a.correct || a.wallet.localeCompare(b.wallet));
+    ranked.forEach((row, index) => rankingHistory.get(row.wallet).push({
+      date: day, rank: index + 1, points: row.points
+    }));
+  }
+  const profilesWithHistory = allRows.map(row => ({
+    ...row,
+    rankingHistory: rankingHistory.get(row.walletAddress) || []
+  }));
+
   const startToday = Date.parse(utcDay(now) + "T00:00:00.000Z");
   const sevenDaysAgo = startToday - 6 * DAY_MS;
   const daily = new Map();
@@ -138,7 +184,7 @@ export function buildLeaderboard({ bets = [], now = Date.now(), profiles = [] } 
   return {
     daily: makePeriod(daily),
     sevenDays: makePeriod(weekly),
-    profiles: allRows.map((row, index) => ({ ...row, rank: index + 1 })),
+    profiles: profilesWithHistory.map((row, index) => ({ ...row, rank: index + 1 })),
     generatedAt: new Date(now).toISOString(),
     scoring: { pointsPerCorrectPrediction: 10, stakeWeighted: false, hedgedMarketsExcluded: true }
   };
