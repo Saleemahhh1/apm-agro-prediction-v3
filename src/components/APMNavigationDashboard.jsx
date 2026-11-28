@@ -92,7 +92,8 @@ const ITEMS = [
   { id: "explorer", title: "Explorer", description: "Check blockchain transaction status", icon: "⌕" },
   { id: "wallet-security", title: "Wallet Ownership & Recovery", description: "Verify wallet ownership safely and review recovery guidance", icon: "🛡️" },
   { id: "private", title: "Account & Private", description: "Password management, account privacy and deletion controls", icon: "🔐" },
-  { id: "notifications", title: "Notifications & Alerts", description: "Your market and account alert preferences", icon: "🔔" }
+  { id: "notifications", title: "Notifications & Alerts", description: "Your market and account alert preferences", icon: "🔔" },
+  { id: "logout", title: "Logout", description: "Securely sign out of your APM account and wallet session", icon: "↪" }
 ];
 
 function LeaderboardPanel({ account, profile }) {
@@ -224,7 +225,7 @@ function ExplorerPanel() {
   </div>;
 }
 
-export default function APMNavigationDashboard({ account, profile, onProfileUpdated, markets = [], onClose, initialSearch = "" }) {
+export default function APMNavigationDashboard({ account, profile, onProfileUpdated, markets = [], onClose, onLogout, initialSearch = "" }) {
   const [active, setActive] = useState("profile");
   const [query, setQuery] = useState(initialSearch);
   const visibleItems = useMemo(() => ITEMS.filter(item => (item.title + " " + item.description).toLowerCase().includes(query.toLowerCase())), [query]);
@@ -235,7 +236,7 @@ export default function APMNavigationDashboard({ account, profile, onProfileUpda
     </section>
     <div className="mb-5"><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search dashboard features…" className="w-full rounded-xl border border-white/10 bg-[#080d17] px-4 py-3 text-sm text-white outline-none focus:border-apmGreen/50" /></div>
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {visibleItems.map(item => <button key={item.id} onClick={() => setActive(item.id)} aria-pressed={active === item.id} className={`rounded-2xl border p-4 text-left transition hover:-translate-y-0.5 ${active === item.id ? "border-apmGold/55 bg-apmGold/10" : "border-white/10 bg-white/[.025] hover:border-apmGreen/35"}`}><span className="text-2xl">{item.icon}</span><h2 className="mt-3 text-sm font-bold text-white">{item.title}</h2><p className="mt-1 text-xs leading-5 text-white/45">{item.description}</p></button>)}
+      {visibleItems.map(item => <button key={item.id} onClick={() => item.id === "logout" ? onLogout?.() : setActive(item.id)} aria-pressed={item.id !== "logout" && active === item.id} className={`rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 ${item.id === "logout" ? "border-red-400/25 bg-red-500/[.045] hover:border-red-400/55 hover:bg-red-500/[.09]" : active === item.id ? "border-apmGold/55 bg-apmGold/10" : "border-white/10 bg-white/[.025] hover:border-apmGreen/35"}`}><span className="text-2xl">{item.icon}</span><h2 className={`mt-3 text-sm font-bold ${item.id === "logout" ? "text-red-200" : "text-white"}`}>{item.title}</h2><p className="mt-1 text-xs leading-5 text-white/45">{item.description}</p></button>)}
     </div>
     <section className="mt-6 rounded-2xl border border-white/10 bg-white/[.025] p-4 sm:p-6">
       <div className="mb-5 border-b border-white/10 pb-4"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-apmGold">SELECTED FEATURE</p><h2 className="mt-1 text-xl font-bold">{selected.title}</h2></div>
