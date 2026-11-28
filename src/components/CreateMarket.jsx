@@ -27,15 +27,15 @@ export default function CreateMarket({ onCreated }) {
   };
 
   return (
-    <div className="bg-darkCard p-6 rounded-2xl border border-white/10 shadow-lg mt-4">
-      <h2 className="text-xl font-bold mb-3 text-apmGreen">Create New Market</h2>
-      <div className="flex flex-col gap-3">
-        <input name="title" placeholder="Prediction question" className="bg-darkBg border border-white/10 p-3 rounded-lg" value={form.title} onChange={handleChange} />
-        <textarea name="description" placeholder="Optional notes (not stored by the current smart contract)" className="bg-darkBg border border-white/10 p-3 rounded-lg" value={form.description} onChange={handleChange} />
-        <input type="datetime-local" name="deadline" className="bg-darkBg border border-white/10 p-3 rounded-lg" value={form.deadline} onChange={handleChange} />
-        <p className="text-xs text-white/50">The deployed MarketFactory ABI stores the question, deadline and configured fee. It has no on-chain description field.</p>
+    <div className="group relative mt-0 overflow-hidden rounded-3xl border border-apmGold/25 bg-gradient-to-br from-[#102319] via-[#10151b] to-[#211b0a] p-5 shadow-[0_18px_48px_rgba(0,0,0,.24)] transition duration-300 hover:border-apmGold/40 sm:p-7">
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-apmGold">BUILD THE NEXT PREDICTION</p><h2 className="mt-1 text-2xl font-extrabold text-white sm:text-3xl">Create Prediction Market</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-white/55">Launch a new community prediction on BNB Testnet. Set a clear question and closing deadline.</p></div><span className="rounded-full border border-apmGreen/30 bg-apmGreen/10 px-3 py-1.5 text-[10px] font-bold tracking-wide text-apmGreen">ON-CHAIN MARKET</span></div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <input aria-label="Prediction question" name="title" placeholder="Prediction question" className="min-w-0 rounded-xl border border-white/10 bg-darkBg/80 p-3.5 text-sm outline-none transition placeholder:text-white/35 focus:border-apmGreen/55 sm:col-span-2" value={form.title} onChange={handleChange} />
+        <textarea aria-label="Optional notes" name="description" placeholder="Optional notes (not stored by the current smart contract)" className="min-h-24 min-w-0 rounded-xl border border-white/10 bg-darkBg/80 p-3.5 text-sm outline-none transition placeholder:text-white/35 focus:border-apmGreen/55 sm:col-span-2" value={form.description} onChange={handleChange} />
+        <input aria-label="Market deadline" type="datetime-local" name="deadline" className="min-w-0 rounded-xl border border-white/10 bg-darkBg/80 p-3.5 text-sm text-white outline-none transition focus:border-apmGreen/55 sm:col-span-2" value={form.deadline} onChange={handleChange} />
+        <p className="text-[11px] leading-5 text-white/45 sm:col-span-2">The deployed MarketFactory ABI stores the question, deadline and configured fee. It has no on-chain description field.</p>
       </div>
-      <button disabled={loading} onClick={handleSubmit} className="bg-apmGreen text-black px-6 py-2 rounded-lg mt-4 font-bold hover:bg-apmGreen/80 transition disabled:opacity-50">
+      <button disabled={loading} onClick={handleSubmit} className="mt-5 inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-apmGreen/40 bg-apmGreen px-6 py-3 text-sm font-extrabold text-[#07120c] shadow-[0_8px_24px_rgba(0,200,83,.13)] transition duration-200 hover:-translate-y-0.5 hover:bg-apmGreen/90 hover:shadow-[0_12px_28px_rgba(0,200,83,.2)] disabled:cursor-not-allowed disabled:opacity-50">
         {loading ? "Creating..." : "Create Market"}
       </button>
     </div>
