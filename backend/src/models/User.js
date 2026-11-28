@@ -25,6 +25,10 @@ const userSchema = new mongoose.Schema({
   emailVerificationExpiresAt: { type: Date, select: false },
   passwordResetTokenHash: { type: String, select: false },
   passwordResetExpiresAt: { type: Date, select: false },
+  passwordChangeOtpHash: { type: String, select: false },
+  passwordChangeOtpExpiresAt: { type: Date, select: false },
+  passwordChangeOtpAttempts: { type: Number, default: 0, min: 0, max: 5 },
+  passwordChangeOtpLastSentAt: { type: Date, select: false },
   lastLoginAt: { type: Date, default: null },
   sessionVersion: { type: Number, default: 0 },
   // User-owned watchlist labels; never contains wallet secrets or transaction credentials.
