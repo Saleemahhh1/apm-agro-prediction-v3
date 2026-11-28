@@ -75,3 +75,19 @@ test("uses a linked public profile name without exposing email or other profile 
   assert.equal("email" in result.daily[0], false);
   assert.equal(result.daily[0].incorrect, 1);
 });
+
+test("records member ranking history for resolved prediction days", () => {
+  const previousDay = Date.parse("2026-11-27T10:00:00.000Z");
+  const result = buildLeaderboard({
+    now: NOW,
+    bets: [
+      bet(A, M1, "YES", 1, previousDay, "YES", "history-a"),
+      bet(A, M2, "YES", 1, NOW - 1000, "YES", "history-b"),
+      bet(B, "0x3333333333333333333333333333333333333333", "NO", 1, NOW - 1000, "NO", "history-c")
+    ]
+  });
+  const member = result.profiles.find(row => row.walletAddress === A);
+  assert.equal(member.rankingHistory.length, 2);
+  assert.equal(member.rankingHistory.at(-1).rank, 1);
+  assert.equal(member.rankingHistory.at(-1).points, 20);
+});
