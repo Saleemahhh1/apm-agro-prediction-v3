@@ -10,6 +10,7 @@ import authRoutes from "./routes/auth.js";
 import marketRoutes from "./routes/market.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import commodityRoutes from "./routes/commodities.js";
+import { startLeaderboardIndexer } from "./services/leaderboardIndexer.js";
 
 const app = express();
 const port = Number(process.env.PORT) || 5000;
@@ -102,4 +103,5 @@ app.use((err, _req, res, _next) => {
 });
 
 await connectDatabase();
+startLeaderboardIndexer();
 app.listen(port, () => console.log(`APM-Agro API listening on port ${port}`));
