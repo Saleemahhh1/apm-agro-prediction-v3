@@ -32,6 +32,7 @@ export const authApi = {
   regionalCommodityPrices: () => request("/api/commodities/regional"),
   globalCommodityPrices: () => request("/api/commodities/global"),
   getWatchlist: () => request("/api/auth/watchlist"),
+  getLeaderboard: () => request("/api/leaderboard"),
   updateWatchlist: items => request("/api/auth/watchlist", { method: "PUT", body: JSON.stringify({ items }) }),
   logout: () => request("/api/auth/logout", { method: "POST" })
 };
