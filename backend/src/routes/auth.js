@@ -219,25 +219,27 @@ router.post("/reset-password", async (req, res, next) => {
 router.post("/password-change/request", requireAuth, async (req, res, next) => {
   try {
     if (!isEmailConfigured()) return res.status(503).json({ message: "Email verification is temporarily unavailable. Please try again later." });
+    const user = await User.findById(req.user.id).select("+passwordChangeOtpLastSentAt");
+    if (!user) return res.status(401).json({ message: "Your account is no longer available. Please sign in again." });
     const now = Date.now();
-    if (req.user.passwordChangeOtpLastSentAt && now - req.user.passwordChangeOtpLastSentAt.getTime() < 60_000) {
+    if (user.passwordChangeOtpLastSentAt && now - user.passwordChangeOtpLastSentAt.getTime() < 60_000) {
       return res.status(429).json({ message: "Please wait one minute before requesting another verification code." });
     }
     const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
-    req.user.passwordChangeOtpHash = hashToken(code);
-    req.user.passwordChangeOtpExpiresAt = new Date(now + 10 * 60_000);
-    req.user.passwordChangeOtpAttempts = 0;
-    req.user.passwordChangeOtpLastSentAt = new Date(now);
-    await req.user.save();
+    user.passwordChangeOtpHash = hashToken(code);
+    user.passwordChangeOtpExpiresAt = new Date(now + 10 * 60_000);
+    user.passwordChangeOtpAttempts = 0;
+    user.passwordChangeOtpLastSentAt = new Date(now);
+    await user.save();
     try {
       await sendEmail({
-        to: req.user.email,
+        to: user.email,
         subject: "Your APM-Agro password change verification code",
         html: `<p>You requested to change your APM-Agro account password.</p><p>Your verification code is <strong style="font-size:24px;letter-spacing:4px">${code}</strong>.</p><p>This code expires in 10 minutes and can be used once. If you did not request this, secure your account and ignore this email.</p>`
       });
     } catch (emailError) {
-      req.user.passwordChangeOtpHash = undefined;
-      req.user.passwordChangeOtpExpiresAt = undefined;
+      user.passwordChangeOtpHash = undefined;
+      user.passwordChangeOtpExpiresAt = undefined;
       req.user.passwordChangeOtpAttempts = 0;
       await req.user.save();
       throw emailError;
