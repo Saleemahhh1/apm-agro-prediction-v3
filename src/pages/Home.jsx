@@ -7,11 +7,19 @@ import APMNavigationDashboard from "../components/APMNavigationDashboard";
 
 const compact = value => new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 }).format(value || 0);
 
-function StatCard({ label, value, hint }) {
-  return <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-4 sm:p-5"><p className="text-xs uppercase tracking-[.16em] text-white/45">{label}</p><p className="mt-2 text-2xl font-extrabold text-white">{value}</p>{hint && <p className="mt-1 text-xs text-white/40">{hint}</p>}</div>;
+function StatCard({ label, value, hint, accent = "green" }) {
+  const accentStyles = accent === "gold"
+    ? "border-apmGold/25 from-[#211b0a] via-[#171710] to-[#10151b]"
+    : "border-apmGreen/25 from-[#102319] via-[#101a1a] to-[#10151b]";
+  return <div className={`group relative overflow-hidden rounded-2xl border bg-gradient-to-br p-4 shadow-[0_14px_34px_rgba(0,0,0,.18)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(0,0,0,.28)] sm:p-5 ${accentStyles}`}>
+    <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-white/[.035] blur-2xl transition duration-300 group-hover:bg-white/[.07]" />
+    <p className="relative text-[10px] font-bold uppercase tracking-[.16em] text-white/55 sm:text-xs">{label}</p>
+    <p className={`relative mt-2 text-2xl font-extrabold sm:text-3xl ${accent === "gold" ? "text-apmGold" : "text-apmGreen"}`}>{value}</p>
+    {hint && <p className="relative mt-1 text-[11px] text-white/45">{hint}</p>}
+  </div>;
 }
 
-export default function Home({ account, navigationOpen = false, navigationSearch = "", onCloseNavigation }) {
+export default function Home({ account, navigationOpen = false, navigationSearch = "", onCloseNavigation, onLogout }) {
   const [markets, setMarkets] = useState([]);
   const [dashboard, setDashboard] = useState({ positions: [], createdMarkets: [], activity: [], totalStaked: 0, claimableCount: 0 });
   const [profile, setProfile] = useState(null);
@@ -53,27 +61,26 @@ export default function Home({ account, navigationOpen = false, navigationSearch
   const filteredMarkets = filter === "All" ? markets : markets.filter(market => market.status.toLowerCase() === filter.toLowerCase());
   const displayName = profile?.fullName || (account ? "Wallet user" : "APM member");
 
-  if (navigationOpen) return <APMNavigationDashboard account={account} profile={profile} onProfileUpdated={setProfile} markets={markets} initialSearch={navigationSearch} onClose={onCloseNavigation} />;
+  if (navigationOpen) return <APMNavigationDashboard account={account} profile={profile} onProfileUpdated={setProfile} markets={markets} initialSearch={navigationSearch} onClose={onCloseNavigation} onLogout={onLogout} />;
 
   return (
     <main className="mx-auto w-full max-w-7xl px-4 py-6 text-white sm:px-6 sm:py-8">
-      <section className="mb-7 overflow-hidden rounded-3xl border border-apmGold/20 bg-gradient-to-br from-[#102319] via-[#10151b] to-[#211b0a] p-5 shadow-[0_18px_50px_rgba(0,0,0,.22)] sm:p-7">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div><p className="text-[10px] font-bold uppercase tracking-[.24em] text-apmGold">APM-AGRO MEMBER DASHBOARD</p><h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">Welcome back, {displayName}</h1><p className="mt-2 text-sm text-white/55">{profile?.email || (account ? account.slice(0, 8) + "…" + account.slice(-6) : "Connect a wallet to view your on-chain positions.")}</p>
-            {profile?.country && <div className="mt-3 flex flex-wrap gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-apmGreen/25 bg-apmGreen/10 px-3 py-1 text-[11px] font-medium text-green-100">📍 {profile.state}, {profile.country}</span>
-              {profile.currencyCode && <span className="inline-flex items-center gap-1.5 rounded-full border border-apmGold/25 bg-apmGold/10 px-3 py-1 text-[11px] font-medium text-apmGold">{profile.currencyCode} {profile.currencySymbol || ""} · Regional currency</span>}
-            </div>}
-          </div>
-          <button onClick={() => { fetchDashboard(); fetchMarkets(); }} disabled={loading || dashboardLoading} className="rounded-xl border border-apmGold/45 px-4 py-2.5 text-sm font-semibold text-apmGold transition hover:bg-apmGold/10 disabled:opacity-50">{loading || dashboardLoading ? "Refreshing…" : "Refresh dashboard"}</button>
+      <section className="mb-6 rounded-2xl border border-white/10 bg-white/[0.025] p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-white/45">MARKET STATUS</p><p className="mt-1 text-xs text-white/40">Quickly filter prediction markets by their current status.</p></div>
+          <div className="flex flex-wrap gap-2">{["All", "Open", "Closed", "Resolved"].map(value => <button key={value} onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition duration-200 ${filter === value ? "border border-apmGold/50 bg-apmGold/10 text-apmGold shadow-[0_0_18px_rgba(255,215,0,.08)]" : "border border-white/10 bg-darkBg/60 text-white/65 hover:border-apmGreen/40 hover:text-apmGreen"}`}>{value}</button>)}</div>
         </div>
       </section>
 
+      <section className="mb-7">
+        <CreateMarket onCreated={fetchMarkets} />
+      </section>
+
       <section className="mb-8 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="Available markets" value={markets.length} hint="On BNB Testnet" />
-        <StatCard label="My positions" value={dashboard.positions.length} hint="Wallet-linked predictions" />
-        <StatCard label="Total staked" value={compact(dashboard.totalStaked) + " APM"} hint="Across your current positions" />
-        <StatCard label="Claimable rewards" value={dashboard.claimableCount} hint="Resolved positions not yet claimed" />
+        <StatCard label="Available markets" value={markets.length} hint="On BNB Testnet" accent="green" />
+        <StatCard label="My positions" value={dashboard.positions.length} hint="Wallet-linked predictions" accent="gold" />
+        <StatCard label="Claimable rewards" value={dashboard.claimableCount} hint="Resolved positions awaiting claim" accent="gold" />
+        <StatCard label="Total stake" value={compact(dashboard.totalStaked) + " APM"} hint="Across your current positions" accent="green" />
       </section>
 
       {dashboardError && <div role="alert" className="mb-5 rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-100">{dashboardError}</div>}
@@ -94,9 +101,7 @@ export default function Home({ account, navigationOpen = false, navigationSearch
         {!account ? <p className="text-sm text-white/45">Connect a wallet to view your transaction history.</p> : dashboard.activity.length === 0 ? <p className="text-sm text-white/45">No stake or reward transactions found for this wallet.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead className="text-xs text-white/40"><tr><th className="pb-3 pr-3 font-medium">Activity</th><th className="pb-3 pr-3 font-medium">Market</th><th className="pb-3 pr-3 font-medium">Amount</th><th className="pb-3 font-medium">Transaction</th></tr></thead><tbody>{dashboard.activity.map(item => <tr key={item.id} className="border-t border-white/10"><td className="py-3 pr-3 text-apmGreen">{item.type}</td><td className="max-w-[220px] truncate py-3 pr-3">{item.market}</td><td className="py-3 pr-3">{compact(item.amount)} APM</td><td className="py-3"><a className="text-apmGold hover:underline" href={`https://testnet.bscscan.com/tx/${item.txHash}`} target="_blank" rel="noreferrer">{item.txHash.slice(0, 8)}…</a></td></tr>)}</tbody></table></div>}
       </section>
 
-      <CreateMarket onCreated={fetchMarkets} />
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4"><div><h2 className="text-2xl font-bold">Prediction Markets</h2><p className="mt-1 text-sm text-white/45">Explore live markets on BNB Testnet.</p></div><button onClick={fetchMarkets} disabled={loading} className="rounded-lg border border-apmGold/50 px-4 py-2 text-apmGold disabled:opacity-50">{loading ? "Refreshing…" : "Refresh markets"}</button></div>
-      <div className="mb-6 flex flex-wrap gap-2">{["All", "Open", "Closed", "Resolved"].map(value => <button key={value} onClick={() => setFilter(value)} className={`rounded-lg px-4 py-2 text-sm transition ${filter === value ? "bg-apmGreen font-semibold text-darkBg" : "border border-white/10 bg-darkBg/50 text-white/70 hover:border-apmGreen/40"}`}>{value}</button>)}</div>
       {loading ? <p className="py-10 text-center text-white/60">Loading markets from BNB Testnet…</p> : error ? <div role="alert" className="rounded-xl border border-red-400/30 bg-red-500/10 p-5 text-red-100"><p>{error}</p><button onClick={fetchMarkets} className="mt-3 underline">Try again</button></div> : filteredMarkets.length === 0 ? <p className="py-10 text-center text-white/60">No markets found.</p> : <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">{filteredMarkets.map(market => <MarketCard key={market.id} market={market} />)}</div>}
     </main>
   );
