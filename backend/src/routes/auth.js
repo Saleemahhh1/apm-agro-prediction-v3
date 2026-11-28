@@ -240,8 +240,9 @@ router.post("/password-change/request", requireAuth, async (req, res, next) => {
     } catch (emailError) {
       user.passwordChangeOtpHash = undefined;
       user.passwordChangeOtpExpiresAt = undefined;
-      req.user.passwordChangeOtpAttempts = 0;
-      await req.user.save();
+      user.passwordChangeOtpAttempts = 0;
+      user.passwordChangeOtpLastSentAt = undefined;
+      await user.save();
       throw emailError;
     }
     return res.json({ message: "A six-digit verification code has been sent to your registered email address." });
@@ -252,7 +253,7 @@ router.post("/password-change/confirm", requireAuth, async (req, res, next) => {
   try {
     const code = String(req.body?.code || "").trim();
     const password = String(req.body?.newPassword || "");
-    if (!/^\\d{6}$/.test(code)) return res.status(400).json({ message: "Enter the six-digit email verification code." });
+    if (!/^\d{6}$/.test(code)) return res.status(400).json({ message: "Enter the six-digit email verification code." });
     if (password.length < 10) return res.status(400).json({ message: "Password must contain at least 10 characters." });
     if (Buffer.byteLength(password, "utf8") > 72) return res.status(400).json({ message: "Password must not exceed 72 UTF-8 bytes." });
     const user = await User.findById(req.user.id).select("+passwordChangeOtpHash +passwordChangeOtpExpiresAt");
