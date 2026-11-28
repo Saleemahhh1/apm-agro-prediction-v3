@@ -90,7 +90,8 @@ const ITEMS = [
   { id: "watchlist", title: "Watchlist", description: "Keep track of favorite commodities and markets", icon: "☆" },
   { id: "leaderboard", title: "Leaderboard & Achievements", description: "Daily and weekly rankings, levels and prediction badges", icon: "🏆" },
   { id: "explorer", title: "Explorer", description: "Check blockchain transaction status", icon: "⌕" },
-  { id: "private", title: "Account & Private", description: "Wallet ownership, recovery guidance and account security", icon: "🔐" },
+  { id: "wallet-security", title: "Wallet Ownership & Recovery", description: "Verify wallet ownership safely and review recovery guidance", icon: "🛡️" },
+  { id: "private", title: "Account & Private", description: "Password management, account privacy and deletion controls", icon: "🔐" },
   { id: "notifications", title: "Notifications & Alerts", description: "Your market and account alert preferences", icon: "🔔" }
 ];
 
@@ -245,7 +246,8 @@ export default function APMNavigationDashboard({ account, profile, onProfileUpda
       {active === "watchlist" && <WatchlistPanel account={account || profile?.email} markets={markets} />}
       {active === "leaderboard" && <LeaderboardPanel account={account} profile={profile} />}
       {active === "explorer" && <ExplorerPanel />}
-      {active === "private" && <><WalletSecurityCenter account={account} profile={profile} onProfileUpdated={onProfileUpdated} /><PasswordChangePanel /><AccountDeletionPanel /><div className="mt-4 rounded-xl border border-apmGold/15 bg-apmGold/[.04] p-4 text-xs leading-5 text-white/60"><strong className="text-apmGold">Private wallet backup reminder:</strong> APM-Agro never collects or stores seed phrases or private keys. Keep your recovery phrase offline in a secure location you control. Email password reset restores the APM login only; it cannot recover a self-custody wallet or its funds.</div></>}
+      {active === "wallet-security" && <WalletSecurityCenter account={account} profile={profile} onProfileUpdated={onProfileUpdated} />}
+      {active === "private" && <><PasswordChangePanel /><AccountDeletionPanel /></>}
       {active === "notifications" && <div className="space-y-3"><p className="text-sm leading-6 text-white/55">Notification controls will be enabled after the notification service is connected to the backend.</p>{["Commodity price movements","Prediction market updates","Transaction confirmations","Account security notices"].map(label => <div key={label} className="flex items-center justify-between rounded-xl border border-white/10 p-3"><span className="text-sm text-white/75">{label}</span><span className="rounded-full bg-apmGold/10 px-2.5 py-1 text-[10px] text-apmGold">Coming soon</span></div>)}</div>}
     </section>
   </main>;
