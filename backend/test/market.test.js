@@ -87,6 +87,8 @@ test("market quotes include APM only when the configured CoinGecko ID has a vali
 });
 
 test("market quotes return a safe 502 response when CoinGecko fails", async () => {
+  const previousId = process.env.COINGECKO_APM_ID;
+  process.env.COINGECKO_APM_ID = "coingecko-provider-failure-test";
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith("http://127.0.0.1:")) return originalFetch(url, options);
@@ -102,10 +104,14 @@ test("market quotes return a safe 502 response when CoinGecko fails", async () =
     });
   } finally {
     globalThis.fetch = originalFetch;
+    if (previousId === undefined) delete process.env.COINGECKO_APM_ID;
+    else process.env.COINGECKO_APM_ID = previousId;
   }
 });
 
 test("market quotes reject missing or invalid BNB prices", async () => {
+  const previousId = process.env.COINGECKO_APM_ID;
+  process.env.COINGECKO_APM_ID = "coingecko-invalid-bnb-test";
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith("http://127.0.0.1:")) return originalFetch(url, options);
@@ -118,5 +124,7 @@ test("market quotes reject missing or invalid BNB prices", async () => {
     });
   } finally {
     globalThis.fetch = originalFetch;
+    if (previousId === undefined) delete process.env.COINGECKO_APM_ID;
+    else process.env.COINGECKO_APM_ID = previousId;
   }
 });
