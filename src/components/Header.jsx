@@ -34,11 +34,11 @@ export default function Header({ isBNBPrimary, authed, account, onConnectWallet,
           <div className="flex flex-col items-end gap-2">
             <div className="flex items-center gap-2">
               {authed && <button type="button" onClick={() => setSearchOpen(value => !value)} aria-label="Search APM dashboard" aria-expanded={searchOpen} className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 text-xl text-white/75 hover:border-apmGreen/40 hover:text-apmGreen">⌕</button>}
-              {authed && <button type="button" onClick={onOpenNavigation} aria-label="Open APM dashboard menu" className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 text-xl text-white/75 hover:border-apmGreen/40 hover:text-apmGreen">☰</button>}
+              {authed && <button type="button" onClick={() => onOpenNavigation?.("")} aria-label="Open APM dashboard menu" className="grid h-10 w-10 place-items-center rounded-xl border border-white/10 text-xl text-white/75 hover:border-apmGreen/40 hover:text-apmGreen">☰</button>}
               {!authed ? <button onClick={onGetStarted} className="rounded-xl bg-apmGold px-3 py-2 text-xs font-bold text-darkBg shadow-[0_4px_18px_rgba(255,215,0,.14)] transition duration-200 hover:-translate-y-0.5 hover:brightness-110 focus:outline-none focus:ring-2 focus:ring-apmGold/60 sm:px-4 sm:text-sm">Get Started</button> : <button onClick={onLogout} className="rounded-xl border border-apmGold/60 px-3 py-2 text-xs font-semibold text-apmGold transition hover:bg-apmGold/10 focus:outline-none focus:ring-2 focus:ring-apmGold/50 sm:px-4 sm:text-sm">Logout</button>}
             </div>
             <WalletButton account={account} onConnect={onConnectWallet} />
-            {authed && <button type="button" onClick={onOpenNavigation} className="rounded-lg border border-apmGreen/35 bg-apmGreen/[.08] px-3 py-2 text-[11px] font-bold tracking-wide text-apmGreen transition hover:border-apmGreen/70 hover:bg-apmGreen/15">APM AGRO DASHBOARD ↗</button>}
+            {authed && <button type="button" onClick={() => onOpenNavigation?.("")} className="rounded-lg border border-apmGreen/35 bg-apmGreen/[.08] px-3 py-2 text-[11px] font-bold tracking-wide text-apmGreen transition hover:border-apmGreen/70 hover:bg-apmGreen/15">APM AGRO DASHBOARD ↗</button>}
           </div>
         </div>
       </div>
