@@ -5,6 +5,46 @@ import GlobalCommodityPrices from "./GlobalCommodityPrices";
 import WalletSecurityCenter from "./WalletSecurityCenter";
 import AIHelper from "./aiHelper";
 
+function PasswordChangePanel() {
+  const [code, setCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+
+  const requestCode = async () => {
+    setBusy(true); setError(""); setNotice("");
+    try { const result = await authApi.requestPasswordChangeCode(); setSent(true); setNotice(result.message || "Verification code sent to your email."); }
+    catch (err) { setError(err.message || "Could not send verification code."); }
+    finally { setBusy(false); }
+  };
+
+  const submit = async event => {
+    event.preventDefault(); setError(""); setNotice("");
+    if (newPassword !== confirmPassword) { setError("The new passwords do not match."); return; }
+    setBusy(true);
+    try { const result = await authApi.confirmPasswordChange({ code, newPassword }); setNotice(result.message || "Password changed. Sign in again."); setCode(""); setNewPassword(""); setConfirmPassword(""); setSent(false); }
+    catch (err) { setError(err.message || "Password could not be changed."); }
+    finally { setBusy(false); }
+  };
+
+  return <div className="mt-5 rounded-xl border border-white/10 bg-black/20 p-4 sm:p-5">
+    <h3 className="text-sm font-bold text-white">Change APM account password</h3>
+    <p className="mt-1 text-xs leading-5 text-white/50">We will send a one-time six-digit code to your registered email. The code expires after 10 minutes and is limited to five incorrect attempts.</p>
+    <button type="button" onClick={requestCode} disabled={busy} className="mt-3 rounded-lg border border-apmGold/40 px-4 py-2.5 text-xs font-bold text-apmGold hover:bg-apmGold/10 disabled:opacity-50">{busy ? "Please wait…" : sent ? "Resend verification code" : "Send email verification code"}</button>
+    {sent && <form onSubmit={submit} className="mt-4 grid gap-3 sm:max-w-lg">
+      <label className="text-xs text-white/65">Six-digit email code<input required inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" value={code} onChange={event => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#080d17] px-3 py-2.5 font-mono text-sm text-white" /></label>
+      <label className="text-xs text-white/65">New password (at least 10 characters)<input required type="password" minLength={10} maxLength={72} autoComplete="new-password" value={newPassword} onChange={event => setNewPassword(event.target.value)} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#080d17] px-3 py-2.5 text-sm text-white" /></label>
+      <label className="text-xs text-white/65">Confirm new password<input required type="password" minLength={10} maxLength={72} autoComplete="new-password" value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#080d17] px-3 py-2.5 text-sm text-white" /></label>
+      <button disabled={busy || code.length !== 6 || newPassword.length < 10 || !confirmPassword} className="rounded-lg bg-apmGreen px-4 py-3 text-xs font-bold text-[#07120c] disabled:opacity-50">{busy ? "Verifying…" : "Verify code & change password"}</button>
+    </form>}
+    {notice && <p role="status" className="mt-3 text-xs text-green-200">{notice}</p>}
+    {error && <p role="alert" className="mt-3 text-xs text-red-200">{error}</p>}
+  </div>;
+}
+
 const ITEMS = [
   { id: "profile", title: "My Profile", description: "Your personal and account information", icon: "👤" },
   { id: "regional", title: "Current Commodity Price", description: "Regional commodity prices and market observations", icon: "🌾" },
@@ -113,7 +153,7 @@ export default function APMNavigationDashboard({ account, profile, onProfileUpda
       {active === "ai" && <><AIHelper address={account} /><p className="mt-3 text-[11px] text-apmGold/70">AI response service is not connected to the production backend yet; the current assistant component is a UI placeholder.</p></>}
       {active === "watchlist" && <WatchlistPanel account={account || profile?.email} markets={markets} />}
       {active === "explorer" && <ExplorerPanel />}
-      {active === "private" && <><WalletSecurityCenter account={account} profile={profile} onProfileUpdated={onProfileUpdated} /><div className="rounded-xl border border-apmGold/15 bg-apmGold/[.04] p-4 text-xs leading-5 text-white/60"><strong className="text-apmGold">Private wallet backup reminder:</strong> APM-Agro never collects or stores seed phrases or private keys. Keep your recovery phrase offline in a secure location you control. Email password reset restores the APM login only; it cannot recover a self-custody wallet or its funds.</div></>}
+      {active === "private" && <><WalletSecurityCenter account={account} profile={profile} onProfileUpdated={onProfileUpdated} /><PasswordChangePanel /><div className="mt-4 rounded-xl border border-apmGold/15 bg-apmGold/[.04] p-4 text-xs leading-5 text-white/60"><strong className="text-apmGold">Private wallet backup reminder:</strong> APM-Agro never collects or stores seed phrases or private keys. Keep your recovery phrase offline in a secure location you control. Email password reset restores the APM login only; it cannot recover a self-custody wallet or its funds.</div></>}
       {active === "notifications" && <div className="space-y-3"><p className="text-sm leading-6 text-white/55">Notification controls will be enabled after the notification service is connected to the backend.</p>{["Commodity price movements","Prediction market updates","Transaction confirmations","Account security notices"].map(label => <div key={label} className="flex items-center justify-between rounded-xl border border-white/10 p-3"><span className="text-sm text-white/75">{label}</span><span className="rounded-full bg-apmGold/10 px-2.5 py-1 text-[10px] text-apmGold">Coming soon</span></div>)}</div>}
     </section>
   </main>;
