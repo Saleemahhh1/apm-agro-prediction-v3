@@ -190,6 +190,11 @@ export async function syncLeaderboardIndex() {
 
 export function startLeaderboardIndexer() {
   if (workerTimer) return;
+  try { readConfig(); }
+  catch {
+    console.info("Leaderboard indexer is dormant until its BNB RPC, factory address, chain ID and start block are configured.");
+    return;
+  }
   void syncLeaderboardIndex();
   workerTimer = setInterval(() => { void syncLeaderboardIndex(); }, 15_000);
   workerTimer.unref?.();
