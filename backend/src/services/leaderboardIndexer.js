@@ -1,5 +1,9 @@
 import { Contract, JsonRpcProvider, getAddress } from "ethers";
 
+import LeaderboardBet from "../models/LeaderboardBet.js";
+import LeaderboardCursor from "../models/LeaderboardCursor.js";
+import LeaderboardMarket from "../models/LeaderboardMarket.js";
+import User from "../models/User.js";
 import { buildLeaderboard } from "./leaderboardScoring.js";
 
 const FACTORY_ABI = [
@@ -12,7 +16,10 @@ const MARKET_ABI = [
   "function NO() view returns (uint256)"
 ];
 
-function requiredConfig() {
+let syncInProgress = false;
+let workerTimer = null;
+
+function readConfig() {
   const rpcUrl = String(process.env.BNB_RPC_URL || "").trim();
   const factoryAddress = String(process.env.MARKET_FACTORY_ADDRESS || "").trim();
   const startBlock = Number(process.env.LEADERBOARD_START_BLOCK);
@@ -23,22 +30,13 @@ function requiredConfig() {
   }
   return {
     rpcUrl,
-    factoryAddress: getAddress(factoryAddress),
+    factoryAddress: getAddress(factoryAddress).toLowerCase(),
     startBlock,
     chainId,
     chunkSize: Math.min(5000, Math.max(100, Number(process.env.LEADERBOARD_LOG_CHUNK_SIZE) || 1500)),
-    maxScanBlocks: Math.max(1000, Number(process.env.LEADERBOARD_MAX_SCAN_BLOCKS) || 200000)
+    chunksPerSync: Math.min(20, Math.max(1, Number(process.env.LEADERBOARD_CHUNKS_PER_SYNC) || 4)),
+    confirmations: Math.min(20, Math.max(1, Number(process.env.LEADERBOARD_CONFIRMATIONS) || 3))
   };
-}
-
-async function queryInChunks(contract, filter, fromBlock, toBlock, chunkSize) {
-  const logs = [];
-  for (let start = fromBlock; start <= toBlock; start += chunkSize) {
-    const end = Math.min(toBlock, start + chunkSize - 1);
-    const page = await contract.queryFilter(filter, start, end);
-    logs.push(...page);
-  }
-  return logs;
 }
 
 async function mapWithConcurrency(items, limit, mapper) {
@@ -55,82 +53,199 @@ async function mapWithConcurrency(items, limit, mapper) {
   return results;
 }
 
+async function syncChunk({ provider, config, factory, fromBlock, toBlock }) {
+  const createdLogs = await factory.queryFilter(factory.filters.MarketCreated(), fromBlock, toBlock);
+  await mapWithConcurrency(createdLogs, 4, async log => {
+    const marketAddress = getAddress(log.args.marketAddress).toLowerCase();
+    const market = new Contract(marketAddress, MARKET_ABI, provider);
+    const [yesValue, noValue] = await Promise.all([market.YES(), market.NO()]);
+    await LeaderboardMarket.updateOne(
+      { chainId: config.chainId, factoryAddress: config.factoryAddress, marketAddress },
+      { $setOnInsert: {
+        chainId: config.chainId,
+        factoryAddress: config.factoryAddress,
+        marketAddress,
+        question: String(log.args.question || "").slice(0, 500),
+        creator: String(log.args.creator || "").toLowerCase(),
+        createdBlock: log.blockNumber,
+        yesValue: String(yesValue),
+        noValue: String(noValue)
+      } },
+      { upsert: true }
+    );
+  });
+
+  const markets = await LeaderboardMarket.find({
+    chainId: config.chainId,
+    factoryAddress: config.factoryAddress,
+    createdBlock: { $lte: toBlock }
+  }).select("marketAddress createdBlock yesValue noValue").lean();
+
+  const eventGroups = await mapWithConcurrency(markets, 4, async marketInfo => {
+    const from = Math.max(fromBlock, marketInfo.createdBlock);
+    if (from > toBlock) return [];
+    const market = new Contract(marketInfo.marketAddress, MARKET_ABI, provider);
+    const [betLogs, resolutionLogs] = await Promise.all([
+      market.queryFilter(market.filters.BetPlaced(), from, toBlock),
+      market.queryFilter(market.filters.MarketResolved(), from, toBlock)
+    ]);
+    return [
+      ...betLogs.map(log => ({ kind: "bet", log, marketInfo })),
+      ...resolutionLogs.map(log => ({ kind: "resolution", log, marketInfo }))
+    ];
+  });
+
+  const events = eventGroups.flat();
+  const blockNumbers = [...new Set(events.map(event => event.log.blockNumber))];
+  const blockTimestamps = new Map(await mapWithConcurrency(blockNumbers, 8, async blockNumber => {
+    const block = await provider.getBlock(blockNumber);
+    if (!block) throw new Error("Could not retrieve a BNB block timestamp for leaderboard indexing.");
+    return [blockNumber, new Date(Number(block.timestamp) * 1000)];
+  }));
+
+  const betOperations = [];
+  const resolutionOperations = [];
+  for (const event of events) {
+    const { log, marketInfo } = event;
+    const timestamp = blockTimestamps.get(log.blockNumber);
+    if (event.kind === "bet") {
+      const rawChoice = BigInt(log.args.choice);
+      const choice = rawChoice === BigInt(marketInfo.yesValue) ? "YES"
+        : rawChoice === BigInt(marketInfo.noValue) ? "NO" : null;
+      if (!choice || BigInt(log.args.amount) <= 0n) continue;
+      const eventId = String(log.transactionHash).toLowerCase() + ":" + String(log.index ?? log.logIndex);
+      betOperations.push({
+        updateOne: {
+          filter: { chainId: config.chainId, factoryAddress: config.factoryAddress, eventId },
+          update: { $setOnInsert: {
+            chainId: config.chainId,
+            factoryAddress: config.factoryAddress,
+            eventId,
+            marketAddress: marketInfo.marketAddress,
+            walletAddress: String(log.args.user).toLowerCase(),
+            choice,
+            blockNumber: log.blockNumber,
+            blockTimestamp: timestamp
+          } },
+          upsert: true
+        }
+      });
+    } else {
+      const rawWinningChoice = BigInt(log.args.winningChoice);
+      const winningChoice = rawWinningChoice === BigInt(marketInfo.yesValue) ? "YES"
+        : rawWinningChoice === BigInt(marketInfo.noValue) ? "NO" : null;
+      if (!winningChoice) continue;
+      resolutionOperations.push({
+        updateOne: {
+          filter: { chainId: config.chainId, factoryAddress: config.factoryAddress, marketAddress: marketInfo.marketAddress },
+          update: { $set: {
+            winningChoice,
+            refundMode: Boolean(log.args.refundMode),
+            resolvedAt: timestamp,
+            resolvedBlock: log.blockNumber
+          } }
+        }
+      });
+    }
+  }
+
+  if (betOperations.length) await LeaderboardBet.bulkWrite(betOperations, { ordered: false });
+  if (resolutionOperations.length) await LeaderboardMarket.bulkWrite(resolutionOperations, { ordered: false });
+}
+
+export async function syncLeaderboardIndex() {
+  if (syncInProgress) return;
+  syncInProgress = true;
+  let provider;
+  try {
+    const config = readConfig();
+    provider = new JsonRpcProvider(config.rpcUrl, config.chainId);
+    const network = await provider.getNetwork();
+    if (Number(network.chainId) !== config.chainId) throw new Error("Leaderboard RPC network does not match configured chain ID.");
+    const latestBlock = await provider.getBlockNumber();
+    const safeHead = latestBlock - config.confirmations;
+    if (safeHead < config.startBlock) return;
+
+    let cursor = await LeaderboardCursor.findOneAndUpdate(
+      { chainId: config.chainId, factoryAddress: config.factoryAddress },
+      { $setOnInsert: { chainId: config.chainId, factoryAddress: config.factoryAddress, lastIndexedBlock: config.startBlock - 1, status: "indexing" } },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    );
+    const factory = new Contract(config.factoryAddress, FACTORY_ABI, provider);
+    for (let index = 0; index < config.chunksPerSync && cursor.lastIndexedBlock < safeHead; index += 1) {
+      const fromBlock = Math.max(config.startBlock, cursor.lastIndexedBlock + 1);
+      const toBlock = Math.min(safeHead, fromBlock + config.chunkSize - 1);
+      await syncChunk({ provider, config, factory, fromBlock, toBlock });
+      cursor.lastIndexedBlock = toBlock;
+      cursor.status = toBlock >= safeHead ? "ready" : "indexing";
+      await cursor.save();
+    }
+  } catch (error) {
+    console.error("Leaderboard indexer sync failed:", error.message);
+  } finally {
+    if (provider) provider.destroy();
+    syncInProgress = false;
+  }
+}
+
+export function startLeaderboardIndexer() {
+  if (workerTimer) return;
+  void syncLeaderboardIndex();
+  workerTimer = setInterval(() => { void syncLeaderboardIndex(); }, 15_000);
+  workerTimer.unref?.();
+}
+
 export async function loadOnChainLeaderboard({ now = Date.now() } = {}) {
-  const config = requiredConfig();
+  const config = readConfig();
   const provider = new JsonRpcProvider(config.rpcUrl, config.chainId);
   try {
-    const network = await provider.getNetwork();
-    if (Number(network.chainId) !== config.chainId) {
-      throw new Error("Leaderboard RPC network does not match the configured chain ID.");
+    const [latestBlock, cursor] = await Promise.all([
+      provider.getBlockNumber(),
+      LeaderboardCursor.findOne({ chainId: config.chainId, factoryAddress: config.factoryAddress }).lean()
+    ]);
+    const safeHead = latestBlock - config.confirmations;
+    if (!cursor || cursor.lastIndexedBlock < safeHead) {
+      throw new Error("Leaderboard is still indexing verified BNB Chain history.");
     }
-    const latestBlock = await provider.getBlockNumber();
-    if (config.startBlock > latestBlock) throw new Error("Leaderboard start block is ahead of the RPC head.");
-    if (latestBlock - config.startBlock > config.maxScanBlocks) {
-      throw new Error("Leaderboard initial scan exceeds the configured safe block range.");
-    }
-
-    const factory = new Contract(config.factoryAddress, FACTORY_ABI, provider);
-    const createdLogs = await queryInChunks(
-      factory,
-      factory.filters.MarketCreated(),
-      config.startBlock,
-      latestBlock,
-      config.chunkSize
-    );
-
-    const marketRows = await mapWithConcurrency(createdLogs, 4, async created => {
-      const address = getAddress(created.args.marketAddress);
-      const market = new Contract(address, MARKET_ABI, provider);
-      const [yesValue, noValue, betLogs, resolutionLogs] = await Promise.all([
-        market.YES(),
-        market.NO(),
-        queryInChunks(market, market.filters.BetPlaced(), created.blockNumber, latestBlock, config.chunkSize),
-        queryInChunks(market, market.filters.MarketResolved(), created.blockNumber, latestBlock, config.chunkSize)
-      ]);
-      if (!resolutionLogs.length) return [];
-      const resolution = resolutionLogs[resolutionLogs.length - 1];
-      const winningValue = BigInt(resolution.args.winningChoice);
-      const winningChoice = winningValue === BigInt(yesValue) ? "YES"
-        : winningValue === BigInt(noValue) ? "NO" : null;
-      if (!winningChoice) return [];
-      const refundMode = Boolean(resolution.args.refundMode);
-      const resolutionBlock = await provider.getBlock(resolution.blockNumber);
-      if (!resolutionBlock) throw new Error("Could not retrieve a market resolution block timestamp.");
-      const resolvedAt = Number(resolutionBlock.timestamp) * 1000;
-
-      return betLogs.map(log => {
-        const rawChoice = BigInt(log.args.choice);
-        const choice = rawChoice === BigInt(yesValue) ? "YES"
-          : rawChoice === BigInt(noValue) ? "NO" : null;
-        if (!choice) return null;
-        return {
-          wallet: String(log.args.user).toLowerCase(),
-          market: address.toLowerCase(),
-          choice,
-          amount: BigInt(log.args.amount) > 0n ? 1 : 0,
-          resolvedAt,
-          winningChoice,
-          refundMode,
-          eventId: String(log.transactionHash).toLowerCase() + ":" + String(log.index ?? log.logIndex)
-        };
-      }).filter(Boolean);
-    });
-
-    const bets = marketRows.flat();
-    const wallets = [...new Set(bets.map(bet => bet.wallet))];
-    const User = (await import("../models/User.js")).default;
+    const markets = await LeaderboardMarket.find({
+      chainId: config.chainId,
+      factoryAddress: config.factoryAddress,
+      resolvedAt: { $ne: null }
+    }).select("marketAddress winningChoice refundMode resolvedAt").lean();
+    const marketMap = new Map(markets.map(market => [market.marketAddress, market]));
+    const marketAddresses = [...marketMap.keys()];
+    const storedBets = marketAddresses.length
+      ? await LeaderboardBet.find({
+          chainId: config.chainId,
+          factoryAddress: config.factoryAddress,
+          marketAddress: { $in: marketAddresses }
+        }).select("eventId marketAddress walletAddress choice").lean()
+      : [];
+    const wallets = [...new Set(storedBets.map(bet => bet.walletAddress))];
     const profiles = wallets.length
       ? await User.find({ walletAddress: { $in: wallets }, emailVerifiedAt: { $ne: null } })
           .select("walletAddress fullName").lean()
       : [];
     const eligibleWallets = new Set(profiles.map(profile => String(profile.walletAddress).toLowerCase()));
-    const eligibleBets = bets.filter(bet => eligibleWallets.has(bet.wallet));
+    const bets = storedBets.filter(bet => eligibleWallets.has(bet.walletAddress)).map(bet => {
+      const market = marketMap.get(bet.marketAddress);
+      return {
+        wallet: bet.walletAddress,
+        market: bet.marketAddress,
+        choice: bet.choice,
+        amount: 1,
+        resolvedAt: new Date(market.resolvedAt).getTime(),
+        winningChoice: market.winningChoice,
+        refundMode: market.refundMode,
+        eventId: bet.eventId
+      };
+    });
     return {
       chainId: config.chainId,
       factoryAddress: config.factoryAddress,
-      indexedThroughBlock: latestBlock,
-      marketCount: createdLogs.length,
-      ...buildLeaderboard({ bets: eligibleBets, profiles, now })
+      indexedThroughBlock: cursor.lastIndexedBlock,
+      marketCount: markets.length,
+      ...buildLeaderboard({ bets, profiles, now })
     };
   } finally {
     provider.destroy();
