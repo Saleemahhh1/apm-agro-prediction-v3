@@ -18,7 +18,10 @@ router.get("/", limiter, async (_req, res) => {
     process.env.BNB_RPC_URL || "",
     process.env.MARKET_FACTORY_ADDRESS || "",
     process.env.LEADERBOARD_START_BLOCK || "",
-    process.env.LEADERBOARD_CHAIN_ID || ""
+    process.env.LEADERBOARD_CHAIN_ID || "",
+    process.env.LEADERBOARD_LOG_CHUNK_SIZE || "",
+    process.env.LEADERBOARD_CHUNKS_PER_SYNC || "",
+    process.env.LEADERBOARD_CONFIRMATIONS || ""
   ].join("|");
   if (cache.key === key && cache.value && cache.expiresAt > Date.now()) {
     return res.json({ ...cache.value, cached: true });
