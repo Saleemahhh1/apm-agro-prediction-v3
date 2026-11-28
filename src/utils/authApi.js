@@ -23,6 +23,7 @@ export const authApi = {
   resetPassword: payload => request("/api/auth/reset-password", { method: "POST", body: JSON.stringify(payload) }),
   requestPasswordChangeCode: () => request("/api/auth/password-change/request", { method: "POST" }),
   confirmPasswordChange: payload => request("/api/auth/password-change/confirm", { method: "POST", body: JSON.stringify(payload) }),
+  deleteAccount: payload => request("/api/auth/account", { method: "DELETE", body: JSON.stringify(payload) }),
   walletLinkChallenge: () => request("/api/auth/wallet-link/challenge", { method: "POST" }),
   walletLinkVerify: payload => request("/api/auth/wallet-link/verify", { method: "POST", body: JSON.stringify(payload) }),
   walletLoginChallenge: address => request("/api/auth/wallet-login/challenge", { method: "POST", body: JSON.stringify({ address }) }),
