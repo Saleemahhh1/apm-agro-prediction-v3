@@ -3,41 +3,73 @@ import { Router } from "express";
 const router = Router();
 let cached = { value: null, expiresAt: 0 };
 
+const COINGECKO_BASE_URL = "https://api.coingecko.com/api/v3";
+const CACHE_TTL_MS = 60_000;
+
+function validQuote(value) {
+  return Number.isFinite(value) && value > 0;
+}
+
 router.get("/quotes", async (_req, res) => {
   if (cached.value && cached.expiresAt > Date.now()) {
     return res.json({ ...cached.value, cached: true });
   }
-  const apiKey = process.env.CMC_API_KEY;
-  if (!apiKey) return res.status(503).json({ message: "Market price feed is not configured.", data: { BNB: null, APM: null } });
+
+  // CoinGecko IDs are used instead of ticker symbols to avoid ambiguous asset matches.
+  // APM remains unavailable until its verified CoinGecko listing ID is configured.
+  const apmCoinGeckoId = String(process.env.COINGECKO_APM_ID || "").trim();
+  const ids = ["binancecoin", ...(apmCoinGeckoId ? [apmCoinGeckoId] : [])];
 
   try {
-    const response = await fetch("https://pro-api.coinmarketcap.com/v1/cryptocurrency/quotes/latest?symbol=BNB&convert=USD", {
-      headers: { "X-CMC_PRO_API_KEY": apiKey, Accept: "application/json" },
+    const query = new URLSearchParams({
+      vs_currency: "usd",
+      ids: [...new Set(ids)].join(","),
+      price_change_percentage: "24h"
+    });
+    const response = await fetch(`${COINGECKO_BASE_URL}/coins/markets?${query}`, {
+      headers: { Accept: "application/json" },
       signal: AbortSignal.timeout(8000)
     });
-    if (!response.ok) throw new Error(`CoinMarketCap returned HTTP ${response.status}`);
+    if (!response.ok) throw new Error(`CoinGecko returned HTTP ${response.status}`);
+
     const payload = await response.json();
-    const bnb = payload?.data?.BNB?.quote?.USD;
-    if (!bnb || !Number.isFinite(bnb.price) || bnb.price <= 0) {
-      throw new Error("CoinMarketCap response did not include a valid positive BNB quote.");
+    if (!Array.isArray(payload)) throw new Error("CoinGecko response was not a market list.");
+
+    const bnb = payload.find(coin => coin.id === "binancecoin");
+    if (!bnb || !validQuote(bnb.current_price)) {
+      throw new Error("CoinGecko did not return a valid positive BNB/USD quote.");
     }
+
+    const apm = apmCoinGeckoId
+      ? payload.find(coin => coin.id === apmCoinGeckoId)
+      : null;
 
     const result = {
       currency: "USD",
+      source: "CoinGecko",
       updatedAt: new Date().toISOString(),
       data: {
         BNB: {
-          price: bnb.price,
-          change24h: Number.isFinite(bnb.percent_change_24h) ? bnb.percent_change_24h : null
+          price: bnb.current_price,
+          change24h: Number.isFinite(bnb.price_change_percentage_24h)
+            ? bnb.price_change_percentage_24h
+            : null
         },
-        // APM is intentionally null until an independently verifiable market listing/price source exists.
-        APM: null
+        APM: apm && validQuote(apm.current_price)
+          ? {
+              price: apm.current_price,
+              change24h: Number.isFinite(apm.price_change_percentage_24h)
+                ? apm.price_change_percentage_24h
+                : null
+            }
+          : null
       }
     };
-    cached = { value: result, expiresAt: Date.now() + 60_000 };
+
+    cached = { value: result, expiresAt: Date.now() + CACHE_TTL_MS };
     return res.json({ ...result, cached: false });
   } catch (error) {
-    console.error("Market quote provider error:", error.message);
+    console.error("CoinGecko market quote provider error:", error.message);
     if (cached.value) return res.json({ ...cached.value, cached: true, stale: true });
     return res.status(502).json({ message: "Market price provider is temporarily unavailable." });
   }
