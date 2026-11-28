@@ -213,6 +213,76 @@ router.post("/reset-password", async (req, res, next) => {
 
 
 /**
+ * Change the APM account password after an email OTP check.
+ * Only a hash of the OTP is stored; codes expire and are single-use.
+ */
+router.post("/password-change/request", requireAuth, async (req, res, next) => {
+  try {
+    if (!isEmailConfigured()) return res.status(503).json({ message: "Email verification is temporarily unavailable. Please try again later." });
+    const now = Date.now();
+    if (req.user.passwordChangeOtpLastSentAt && now - req.user.passwordChangeOtpLastSentAt.getTime() < 60_000) {
+      return res.status(429).json({ message: "Please wait one minute before requesting another verification code." });
+    }
+    const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+    req.user.passwordChangeOtpHash = hashToken(code);
+    req.user.passwordChangeOtpExpiresAt = new Date(now + 10 * 60_000);
+    req.user.passwordChangeOtpAttempts = 0;
+    req.user.passwordChangeOtpLastSentAt = new Date(now);
+    await req.user.save();
+    try {
+      await sendEmail({
+        to: req.user.email,
+        subject: "Your APM-Agro password change verification code",
+        html: `<p>You requested to change your APM-Agro account password.</p><p>Your verification code is <strong style="font-size:24px;letter-spacing:4px">${code}</strong>.</p><p>This code expires in 10 minutes and can be used once. If you did not request this, secure your account and ignore this email.</p>`
+      });
+    } catch (emailError) {
+      req.user.passwordChangeOtpHash = undefined;
+      req.user.passwordChangeOtpExpiresAt = undefined;
+      req.user.passwordChangeOtpAttempts = 0;
+      await req.user.save();
+      throw emailError;
+    }
+    return res.json({ message: "A six-digit verification code has been sent to your registered email address." });
+  } catch (error) { next(error); }
+});
+
+router.post("/password-change/confirm", requireAuth, async (req, res, next) => {
+  try {
+    const code = String(req.body?.code || "").trim();
+    const password = String(req.body?.newPassword || "");
+    if (!/^\\d{6}$/.test(code)) return res.status(400).json({ message: "Enter the six-digit email verification code." });
+    if (password.length < 10) return res.status(400).json({ message: "Password must contain at least 10 characters." });
+    if (Buffer.byteLength(password, "utf8") > 72) return res.status(400).json({ message: "Password must not exceed 72 UTF-8 bytes." });
+    const user = await User.findById(req.user.id).select("+passwordChangeOtpHash +passwordChangeOtpExpiresAt");
+    if (!user?.passwordChangeOtpHash || !user.passwordChangeOtpExpiresAt || user.passwordChangeOtpExpiresAt <= new Date()) {
+      return res.status(400).json({ message: "The verification code is missing or expired. Request a new code." });
+    }
+    if ((user.passwordChangeOtpAttempts || 0) >= 5) {
+      user.passwordChangeOtpHash = undefined;
+      user.passwordChangeOtpExpiresAt = undefined;
+      user.passwordChangeOtpAttempts = 0;
+      await user.save();
+      return res.status(429).json({ message: "Too many incorrect codes. Request a new verification code." });
+    }
+    if (hashToken(code) !== user.passwordChangeOtpHash) {
+      user.passwordChangeOtpAttempts = (user.passwordChangeOtpAttempts || 0) + 1;
+      await user.save();
+      return res.status(400).json({ message: "The verification code is incorrect." });
+    }
+    user.passwordHash = await bcrypt.hash(password, 12);
+    user.sessionVersion = (user.sessionVersion || 0) + 1;
+    user.passwordChangeOtpHash = undefined;
+    user.passwordChangeOtpExpiresAt = undefined;
+    user.passwordChangeOtpAttempts = 0;
+    user.passwordChangeOtpLastSentAt = undefined;
+    await user.save();
+    res.clearCookie(cookieName(), { ...cookieOptions(), maxAge: undefined });
+    return res.json({ message: "Password changed successfully. Please sign in again with your new password." });
+  } catch (error) { next(error); }
+});
+
+
+/**
  * Wallet linking is only for a signed-in, email-verified account.
  * The server issues a short-lived one-time challenge; the browser signs it
  * with the connected wallet. A public address is stored, never a secret key.
