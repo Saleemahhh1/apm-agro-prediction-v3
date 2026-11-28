@@ -114,11 +114,17 @@ export function buildLeaderboard({ bets = [], now = Date.now(), profiles = [] } 
     const correct = choice === entry.winningChoice;
     if (entry.resolvedAt < sevenDaysAgo || entry.resolvedAt > now) continue;
     const wallet = entry.wallet;
-    const target = entry.resolvedAt >= startToday ? daily : weekly;
-    const row = target.get(wallet) || { correct: 0, incorrect: 0, points: 0 };
-    row[correct ? "correct" : "incorrect"] += 1;
-    if (correct) row.points += 10;
-    target.set(wallet, row);
+    const weeklyRow = weekly.get(wallet) || { correct: 0, incorrect: 0, points: 0 };
+    weeklyRow[correct ? "correct" : "incorrect"] += 1;
+    if (correct) weeklyRow.points += 10;
+    weekly.set(wallet, weeklyRow);
+
+    if (entry.resolvedAt >= startToday) {
+      const dailyRow = daily.get(wallet) || { correct: 0, incorrect: 0, points: 0 };
+      dailyRow[correct ? "correct" : "incorrect"] += 1;
+      if (correct) dailyRow.points += 10;
+      daily.set(wallet, dailyRow);
+    }
   }
 
   const makePeriod = map => [...map.entries()].map(([wallet, stats]) => ({
