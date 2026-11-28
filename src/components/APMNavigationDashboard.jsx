@@ -5,6 +5,43 @@ import GlobalCommodityPrices from "./GlobalCommodityPrices";
 import WalletSecurityCenter from "./WalletSecurityCenter";
 import AIHelper from "./aiHelper";
 
+function AccountDeletionPanel() {
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const submit = async event => {
+    event.preventDefault(); setError(""); setNotice("");
+    if (confirmation !== "DELETE MY APM ACCOUNT") {
+      setError("The confirmation phrase does not match."); return;
+    }
+    const approved = window.confirm("Final warning: deleting your APM account removes your app account data. It does not delete your blockchain wallet or recover your funds. Have you secured your wallet recovery phrase and moved any assets if needed?");
+    if (!approved) return;
+    setBusy(true);
+    try {
+      const result = await authApi.deleteAccount({ password, confirmation });
+      setNotice(result.message || "APM account deleted.");
+      setPassword("");
+      window.setTimeout(() => { window.location.assign("/"); }, 1800);
+    } catch (err) { setError(err.message || "Account deletion failed."); }
+    finally { setBusy(false); }
+  };
+
+  return <div className="mt-5 rounded-xl border border-red-400/25 bg-red-950/15 p-4 sm:p-5">
+    <h3 className="text-sm font-bold text-red-200">Delete APM account</h3>
+    <p className="mt-2 text-xs leading-5 text-white/65">This permanently deletes your APM app account and its saved profile/watchlist data. It does not delete your self-custody wallet, reverse blockchain transactions, or recover assets. Make sure you have safely backed up your recovery phrase offline and secured any funds before proceeding. Never enter your seed phrase or private key into APM.</p>
+    <form onSubmit={submit} className="mt-4 grid gap-3 sm:max-w-lg">
+      <label className="text-xs text-white/65">Current APM account password<input required type="password" autoComplete="current-password" value={password} onChange={event => setPassword(event.target.value)} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#080d17] px-3 py-2.5 text-sm text-white" /></label>
+      <label className="text-xs text-white/65">Type <strong className="text-red-200">DELETE MY APM ACCOUNT</strong> to confirm<input required value={confirmation} onChange={event => setConfirmation(event.target.value)} className="mt-1.5 w-full rounded-lg border border-red-400/20 bg-[#080d17] px-3 py-2.5 text-sm text-white" /></label>
+      <button disabled={busy || !password || confirmation !== "DELETE MY APM ACCOUNT"} className="rounded-lg border border-red-400/40 bg-red-500/10 px-4 py-3 text-xs font-bold text-red-200 disabled:opacity-40">{busy ? "Deleting account…" : "Permanently delete APM account"}</button>
+    </form>
+    {notice && <p role="status" className="mt-3 text-xs text-green-200">{notice}</p>}
+    {error && <p role="alert" className="mt-3 text-xs text-red-200">{error}</p>}
+  </div>;
+}
+
 function PasswordChangePanel() {
   const [code, setCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -153,7 +190,7 @@ export default function APMNavigationDashboard({ account, profile, onProfileUpda
       {active === "ai" && <><AIHelper address={account} /><p className="mt-3 text-[11px] text-apmGold/70">AI response service is not connected to the production backend yet; the current assistant component is a UI placeholder.</p></>}
       {active === "watchlist" && <WatchlistPanel account={account || profile?.email} markets={markets} />}
       {active === "explorer" && <ExplorerPanel />}
-      {active === "private" && <><WalletSecurityCenter account={account} profile={profile} onProfileUpdated={onProfileUpdated} /><PasswordChangePanel /><div className="mt-4 rounded-xl border border-apmGold/15 bg-apmGold/[.04] p-4 text-xs leading-5 text-white/60"><strong className="text-apmGold">Private wallet backup reminder:</strong> APM-Agro never collects or stores seed phrases or private keys. Keep your recovery phrase offline in a secure location you control. Email password reset restores the APM login only; it cannot recover a self-custody wallet or its funds.</div></>}
+      {active === "private" && <><WalletSecurityCenter account={account} profile={profile} onProfileUpdated={onProfileUpdated} /><PasswordChangePanel /><AccountDeletionPanel /><div className="mt-4 rounded-xl border border-apmGold/15 bg-apmGold/[.04] p-4 text-xs leading-5 text-white/60"><strong className="text-apmGold">Private wallet backup reminder:</strong> APM-Agro never collects or stores seed phrases or private keys. Keep your recovery phrase offline in a secure location you control. Email password reset restores the APM login only; it cannot recover a self-custody wallet or its funds.</div></>}
       {active === "notifications" && <div className="space-y-3"><p className="text-sm leading-6 text-white/55">Notification controls will be enabled after the notification service is connected to the backend.</p>{["Commodity price movements","Prediction market updates","Transaction confirmations","Account security notices"].map(label => <div key={label} className="flex items-center justify-between rounded-xl border border-white/10 p-3"><span className="text-sm text-white/75">{label}</span><span className="rounded-full bg-apmGold/10 px-2.5 py-1 text-[10px] text-apmGold">Coming soon</span></div>)}</div>}
     </section>
   </main>;
