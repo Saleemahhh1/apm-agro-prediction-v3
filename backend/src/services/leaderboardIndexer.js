@@ -98,9 +98,7 @@ export async function loadOnChainLeaderboard({ now = Date.now() } = {}) {
       if (!resolutionBlock) throw new Error("Could not retrieve a market resolution block timestamp.");
       const resolvedAt = Number(resolutionBlock.timestamp) * 1000;
 
-      const logsWithTimes = await mapWithConcurrency(betLogs, 8, async log => {
-        const block = await provider.getBlock(log.blockNumber);
-        if (!block) throw new Error("Could not retrieve a prediction block timestamp.");
+      return betLogs.map(log => {
         const rawChoice = BigInt(log.args.choice);
         const choice = rawChoice === BigInt(yesValue) ? "YES"
           : rawChoice === BigInt(noValue) ? "NO" : null;
@@ -115,22 +113,24 @@ export async function loadOnChainLeaderboard({ now = Date.now() } = {}) {
           refundMode,
           eventId: String(log.transactionHash).toLowerCase() + ":" + String(log.index ?? log.logIndex)
         };
-      });
-      return logsWithTimes.filter(Boolean);
+      }).filter(Boolean);
     });
 
     const bets = marketRows.flat();
     const wallets = [...new Set(bets.map(bet => bet.wallet))];
     const User = (await import("../models/User.js")).default;
     const profiles = wallets.length
-      ? await User.find({ walletAddress: { $in: wallets } }).select("walletAddress fullName").lean()
+      ? await User.find({ walletAddress: { $in: wallets }, emailVerifiedAt: { $ne: null } })
+          .select("walletAddress fullName").lean()
       : [];
+    const eligibleWallets = new Set(profiles.map(profile => String(profile.walletAddress).toLowerCase()));
+    const eligibleBets = bets.filter(bet => eligibleWallets.has(bet.wallet));
     return {
       chainId: config.chainId,
       factoryAddress: config.factoryAddress,
       indexedThroughBlock: latestBlock,
       marketCount: createdLogs.length,
-      ...buildLeaderboard({ bets, profiles, now })
+      ...buildLeaderboard({ bets: eligibleBets, profiles, now })
     };
   } finally {
     provider.destroy();
