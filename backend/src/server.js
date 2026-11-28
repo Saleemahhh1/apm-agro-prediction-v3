@@ -8,6 +8,7 @@ import rateLimit from "express-rate-limit";
 import { connectDatabase } from "./config/db.js";
 import authRoutes from "./routes/auth.js";
 import marketRoutes from "./routes/market.js";
+import leaderboardRoutes from "./routes/leaderboard.js";
 import commodityRoutes from "./routes/commodities.js";
 
 const app = express();
@@ -73,6 +74,7 @@ app.get("/api/health", (_req, res) => {
   });
 });
 app.use("/api/market", rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false }), marketRoutes);
+app.use("/api/leaderboard", leaderboardRoutes);
 app.use("/api/commodities", rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false }), commodityRoutes);
 
 const authActionLimiter = (windowMs, limit) => rateLimit({
