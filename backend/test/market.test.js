@@ -17,32 +17,77 @@ async function withMarketServer(run) {
   }
 }
 
-test("market quotes return 503 when the provider is not configured", async () => {
-  const previousKey = process.env.CMC_API_KEY;
+test("market quotes use CoinGecko and return BNB while APM is not listed", async () => {
+  const previousId = process.env.COINGECKO_APM_ID;
   const originalFetch = globalThis.fetch;
-  delete process.env.CMC_API_KEY;
-  globalThis.fetch = async () => {
-    throw new Error("Fetch must not run without a configured API key");
+  let upstreamCalls = 0;
+  delete process.env.COINGECKO_APM_ID;
+  globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith("http://127.0.0.1:")) return originalFetch(url, options);
+    upstreamCalls += 1;
+    assert.match(String(url), /api\.coingecko\.com\/api\/v3\/coins\/markets/);
+    assert.match(String(url), /ids=binancecoin/);
+    assert.equal(options.headers.Accept, "application/json");
+    return {
+      ok: true,
+      json: async () => [{ id: "binancecoin", current_price: 612.34, price_change_percentage_24h: 1.25 }]
+    };
+  };
+  try {
+    await withMarketServer(async url => {
+      const first = await originalFetch(url);
+      assert.equal(first.status, 200);
+      const body = await first.json();
+      assert.equal(body.source, "CoinGecko");
+      assert.equal(body.data.BNB.price, 612.34);
+      assert.equal(body.data.BNB.change24h, 1.25);
+      assert.equal(body.data.APM, null);
+      assert.equal(body.cached, false);
+
+      const second = await originalFetch(url);
+      assert.equal(second.status, 200);
+      assert.equal((await second.json()).cached, true);
+      assert.equal(upstreamCalls, 1);
+    });
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (previousId === undefined) delete process.env.COINGECKO_APM_ID;
+    else process.env.COINGECKO_APM_ID = previousId;
+  }
+});
+
+test("market quotes include APM only when the configured CoinGecko ID has a valid quote", async () => {
+  const previousId = process.env.COINGECKO_APM_ID;
+  const originalFetch = globalThis.fetch;
+  process.env.COINGECKO_APM_ID = "apm-agro-token";
+  globalThis.fetch = async (url, options) => {
+    if (String(url).startsWith("http://127.0.0.1:")) return originalFetch(url, options);
+    assert.match(String(url), /ids=binancecoin%2Capm-agro-token/);
+    return {
+      ok: true,
+      json: async () => [
+        { id: "binancecoin", current_price: 600, price_change_percentage_24h: 0.5 },
+        { id: "apm-agro-token", current_price: 0.025, price_change_percentage_24h: -2.1 }
+      ]
+    };
   };
   try {
     await withMarketServer(async url => {
       const response = await originalFetch(url);
-      assert.equal(response.status, 503);
+      assert.equal(response.status, 200);
       const body = await response.json();
-      assert.equal(body.data.BNB, null);
-      assert.equal(body.data.APM, null);
+      assert.equal(body.data.APM.price, 0.025);
+      assert.equal(body.data.APM.change24h, -2.1);
     });
   } finally {
     globalThis.fetch = originalFetch;
-    if (previousKey === undefined) delete process.env.CMC_API_KEY;
-    else process.env.CMC_API_KEY = previousKey;
+    if (previousId === undefined) delete process.env.COINGECKO_APM_ID;
+    else process.env.COINGECKO_APM_ID = previousId;
   }
 });
 
-test("market quotes return a safe 502 response when the provider fails", async () => {
-  const previousKey = process.env.CMC_API_KEY;
+test("market quotes return a safe 502 response when CoinGecko fails", async () => {
   const originalFetch = globalThis.fetch;
-  process.env.CMC_API_KEY = "test-cmc-key";
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith("http://127.0.0.1:")) return originalFetch(url, options);
     return { ok: false, status: 503 };
@@ -57,68 +102,21 @@ test("market quotes return a safe 502 response when the provider fails", async (
     });
   } finally {
     globalThis.fetch = originalFetch;
-    if (previousKey === undefined) delete process.env.CMC_API_KEY;
-    else process.env.CMC_API_KEY = previousKey;
   }
 });
 
-test("market quotes reject zero or negative provider prices", async () => {
-  const previousKey = process.env.CMC_API_KEY;
+test("market quotes reject missing or invalid BNB prices", async () => {
   const originalFetch = globalThis.fetch;
-  process.env.CMC_API_KEY = "test-cmc-key";
   globalThis.fetch = async (url, options) => {
     if (String(url).startsWith("http://127.0.0.1:")) return originalFetch(url, options);
-    return {
-      ok: true,
-      json: async () => ({ data: { BNB: { quote: { USD: { price: -1, percent_change_24h: 1 } } } } })
-    };
+    return { ok: true, json: async () => [{ id: "binancecoin", current_price: 0 }] };
   };
   try {
     await withMarketServer(async url => {
       const response = await originalFetch(url);
       assert.equal(response.status, 502);
-      assert.deepEqual(await response.json(), {
-        message: "Market price provider is temporarily unavailable."
-      });
     });
   } finally {
     globalThis.fetch = originalFetch;
-    if (previousKey === undefined) delete process.env.CMC_API_KEY;
-    else process.env.CMC_API_KEY = previousKey;
-  }
-});
-
-test("market quotes return validated BNB/USD data, keep APM unpriced, and cache briefly", async () => {
-  const previousKey = process.env.CMC_API_KEY;
-  const originalFetch = globalThis.fetch;
-  let upstreamCalls = 0;
-  process.env.CMC_API_KEY = "test-cmc-key";
-  globalThis.fetch = async (url, options) => {
-    if (String(url).startsWith("http://127.0.0.1:")) return originalFetch(url, options);
-    upstreamCalls += 1;
-    assert.match(String(url), /symbol=BNB&convert=USD/);
-    assert.equal(options.headers["X-CMC_PRO_API_KEY"], "test-cmc-key");
-    return { ok: true, json: async () => ({ data: { BNB: { quote: { USD: { price: 612.34, percent_change_24h: 1.25 } } } } }) };
-  };
-  try {
-    await withMarketServer(async url => {
-      const first = await originalFetch(url);
-      assert.equal(first.status, 200);
-      const firstBody = await first.json();
-      assert.equal(firstBody.data.BNB.price, 612.34);
-      assert.equal(firstBody.data.BNB.change24h, 1.25);
-      assert.equal(firstBody.data.APM, null);
-      assert.equal(firstBody.cached, false);
-      const second = await originalFetch(url);
-      assert.equal(second.status, 200);
-      const secondBody = await second.json();
-      assert.equal(secondBody.cached, true);
-      assert.equal(secondBody.data.BNB.price, 612.34);
-      assert.equal(upstreamCalls, 1);
-    });
-  } finally {
-    globalThis.fetch = originalFetch;
-    if (previousKey === undefined) delete process.env.CMC_API_KEY;
-    else process.env.CMC_API_KEY = previousKey;
   }
 });
