@@ -145,6 +145,53 @@ export const getMarketCreator = async (marketId) => {
   return market.owner();
 };
 
+async function mapWithConcurrency(items, limit, mapper) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+async function queryFilterInChunks(market, filter, fromBlock, toBlock) {
+  const configuredChunkSize = Number(import.meta.env.VITE_ACTIVITY_BLOCK_RANGE || 5000);
+  const baseChunkSize = Number.isFinite(configuredChunkSize)
+    ? Math.min(10000, Math.max(500, Math.floor(configuredChunkSize)))
+    : 5000;
+  const logs = [];
+  let start = fromBlock;
+  let chunkSize = baseChunkSize;
+  let minimumRangeAttempts = 0;
+
+  while (start <= toBlock) {
+    const end = Math.min(start + chunkSize - 1, toBlock);
+    try {
+      const chunkLogs = await market.queryFilter(filter, start, end);
+      logs.push(...chunkLogs);
+      start = end + 1;
+      minimumRangeAttempts = 0;
+      // Gradually return to the configured range after a smaller chunk succeeds.
+      if (chunkSize < baseChunkSize) chunkSize = Math.min(baseChunkSize, chunkSize * 2);
+    } catch (error) {
+      if (chunkSize > 500) {
+        chunkSize = Math.max(500, Math.floor(chunkSize / 2));
+        await new Promise(resolve => setTimeout(resolve, 500));
+        continue;
+      }
+      if (minimumRangeAttempts >= 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** minimumRangeAttempts)));
+      minimumRangeAttempts += 1;
+    }
+  }
+  return logs;
+}
+
 export const getUserDashboard = async (walletAddress) => {
   if (!walletAddress) {
     return { positions: [], createdMarkets: [], activity: [], totalStaked: 0, claimableCount: 0 };
@@ -156,82 +203,106 @@ export const getUserDashboard = async (walletAddress) => {
     factory.getUserMarkets(walletAddress),
   ]);
 
-  const positions = await Promise.all(marketAddresses.map(async (address) => {
-    const market = await getMarketContract(address);
-    const tokenAddress = await market.token();
-    const token = new Contract(tokenAddress, APMTokenABI, getReadProvider());
-    const [decimals, question, stakes, statusText, hasClaimed, winningChoice, refundMode, yesValue, noValue] =
-      await Promise.all([
-        token.decimals(),
-        market.question(),
-        market.getUserStakes(walletAddress),
-        market.getMarketStatus(),
-        market.hasClaimed(walletAddress),
-        market.winningChoice(),
-        market.refundMode(),
-        market.YES(),
-        market.NO(),
-      ]);
-
-    const yesStake = Number(formatUnits(stakes.yesStake ?? stakes[0], decimals));
-    const noStake = Number(formatUnits(stakes.noStake ?? stakes[1], decimals));
-    if (yesStake === 0 && noStake === 0) return null;
-
-    const status = normalizeStatus(statusText);
-    const isWinningStake = refundMode
-      ? yesStake > 0 || noStake > 0
-      : (winningChoice === yesValue && yesStake > 0) || (winningChoice === noValue && noStake > 0);
-
-    return {
-      id: address,
-      question,
-      yesStake,
-      noStake,
-      totalStake: yesStake + noStake,
-      status,
-      hasClaimed,
-      claimable: status === "Resolved" && !hasClaimed && isWinningStake,
-    };
-  }));
-
-  const createdMarkets = await Promise.all(createdAddresses.map(readMarket));
-  const activePositions = positions.filter(Boolean);
-
-  // Historical event queries can be limited by public RPC providers. Keep
-  // dashboard positions available even if an RPC refuses a large log range.
-  const activityGroups = await Promise.all(marketAddresses.map(async (address) => {
+  // Keep RPC pressure bounded: a large market list must not fan out every
+  // contract read at once and cause public BNB Testnet providers to rate-limit.
+  const positions = await mapWithConcurrency(marketAddresses, 2, async (address) => {
     try {
       const market = await getMarketContract(address);
       const tokenAddress = await market.token();
       const token = new Contract(tokenAddress, APMTokenABI, getReadProvider());
-      const decimals = Number(await token.decimals());
-      const [bets, rewards, refunds, question] = await Promise.all([
-        market.queryFilter(market.filters.BetPlaced(walletAddress)),
-        market.queryFilter(market.filters.RewardClaimed(walletAddress)),
-        market.queryFilter(market.filters.RefundClaimed(walletAddress)),
-        market.question(),
-      ]);
-      return [
-        ...bets.map((log) => ({ id: log.transactionHash + '-bet', market: question, marketId: address, type: 'Stake', amount: Number(formatUnits(log.args.amount, decimals)), txHash: log.transactionHash, blockNumber: log.blockNumber })),
-        ...rewards.map((log) => ({ id: log.transactionHash + '-reward', market: question, marketId: address, type: 'Reward claimed', amount: Number(formatUnits(log.args.payout, decimals)), txHash: log.transactionHash, blockNumber: log.blockNumber })),
-        ...refunds.map((log) => ({ id: log.transactionHash + '-refund', market: question, marketId: address, type: 'Refund claimed', amount: Number(formatUnits(log.args.amount, decimals)), txHash: log.transactionHash, blockNumber: log.blockNumber })),
-      ];
-    } catch (error) {
-      console.warn("Could not load historical activity for market", address, error);
-      return [];
-    }
-  }));
+      const [decimals, question, stakes, statusText, hasClaimed, winningChoice, refundMode, yesValue, noValue] =
+        await Promise.all([
+          token.decimals(),
+          market.question(),
+          market.getUserStakes(walletAddress),
+          market.getMarketStatus(),
+          market.hasClaimed(walletAddress),
+          market.winningChoice(),
+          market.refundMode(),
+          market.YES(),
+          market.NO(),
+        ]);
 
-  const activity = activityGroups.flat()
-    .sort((a, b) => b.blockNumber - a.blockNumber)
-    .slice(0, 30);
+      const yesStake = Number(formatUnits(stakes.yesStake ?? stakes[0], decimals));
+      const noStake = Number(formatUnits(stakes.noStake ?? stakes[1], decimals));
+      if (yesStake === 0 && noStake === 0) return null;
+
+      const status = normalizeStatus(statusText);
+      const isWinningStake = refundMode
+        ? yesStake > 0 || noStake > 0
+        : (winningChoice === yesValue && yesStake > 0) || (winningChoice === noValue && noStake > 0);
+
+      return {
+        id: address,
+        question,
+        yesStake,
+        noStake,
+        totalStake: yesStake + noStake,
+        status,
+        hasClaimed,
+        claimable: status === "Resolved" && !hasClaimed && isWinningStake,
+      };
+    } catch (error) {
+      console.warn("Could not load position for market", address, error);
+      return null;
+    }
+  });
+
+  const createdMarkets = await mapWithConcurrency(createdAddresses, 2, async (address) => {
+    try {
+      return await readMarket(address);
+    } catch (error) {
+      console.warn("Could not load created market", address, error);
+      return null;
+    }
+  });
+  const activePositions = positions.filter(Boolean);
+  const activeCreatedMarkets = createdMarkets.filter(Boolean);
+
+  // Historical logs are intentionally read in bounded block windows and
+  // sequentially. The optional lookback can be increased in Vercel without
+  // changing contract logic; the default keeps public RPC requests manageable.
+  let activity = [];
+  try {
+    const latestBlock = await getReadProvider().getBlockNumber();
+    const configuredLookback = Number(import.meta.env.VITE_ACTIVITY_LOOKBACK_BLOCKS || 50000);
+    const lookbackBlocks = Number.isFinite(configuredLookback) && configuredLookback > 0
+      ? Math.floor(configuredLookback)
+      : 50000;
+    const fromBlock = Math.max(0, latestBlock - lookbackBlocks);
+    const collected = [];
+
+    for (const address of marketAddresses) {
+      try {
+        const market = await getMarketContract(address);
+        const [tokenAddress, question] = await Promise.all([market.token(), market.question()]);
+        const token = new Contract(tokenAddress, APMTokenABI, getReadProvider());
+        const decimals = Number(await token.decimals());
+
+        const bets = await queryFilterInChunks(market, market.filters.BetPlaced(walletAddress), fromBlock, latestBlock);
+        const rewards = await queryFilterInChunks(market, market.filters.RewardClaimed(walletAddress), fromBlock, latestBlock);
+        const refunds = await queryFilterInChunks(market, market.filters.RefundClaimed(walletAddress), fromBlock, latestBlock);
+
+        collected.push(
+          ...bets.map(log => ({ id: log.transactionHash + "-bet", market: question, marketId: address, type: "Stake", amount: Number(formatUnits(log.args.amount, decimals)), txHash: log.transactionHash, blockNumber: log.blockNumber })),
+          ...rewards.map(log => ({ id: log.transactionHash + "-reward", market: question, marketId: address, type: "Reward claimed", amount: Number(formatUnits(log.args.payout, decimals)), txHash: log.transactionHash, blockNumber: log.blockNumber })),
+          ...refunds.map(log => ({ id: log.transactionHash + "-refund", market: question, marketId: address, type: "Refund claimed", amount: Number(formatUnits(log.args.amount, decimals)), txHash: log.transactionHash, blockNumber: log.blockNumber }))
+        );
+      } catch (error) {
+        console.warn("Could not load recent historical activity for market", address, error);
+      }
+    }
+    activity = collected.sort((a, b) => b.blockNumber - a.blockNumber).slice(0, 30);
+  } catch (error) {
+    console.warn("Could not load recent historical activity", error);
+  }
 
   return {
     positions: activePositions,
-    createdMarkets,
+    createdMarkets: activeCreatedMarkets,
     activity,
     totalStaked: activePositions.reduce((sum, item) => sum + item.totalStake, 0),
-    claimableCount: activePositions.filter((item) => item.claimable).length,
+    claimableCount: activePositions.filter(item => item.claimable).length,
   };
 };
 

@@ -25,6 +25,7 @@ export default function App() {
   const [authView, setAuthView] = useState("welcome");
   const [authProfile, setAuthProfile] = useState(null);
   const authViewRef = useRef(authView);
+  const logoutInProgressRef = useRef(false);
   authViewRef.current = authView;
 
   useEffect(() => {
@@ -123,13 +124,36 @@ export default function App() {
   );
 
   const handleLogout = async () => {
-    try { await authApi.logout(); } catch (error) { console.warn("Email sign-out:", error); }
-    try { if (appKit && account) await appKit.disconnect(); } catch (error) { console.warn("Wallet disconnect:", error); }
+    if (logoutInProgressRef.current) return;
+    logoutInProgressRef.current = true;
+
+    // Clear local APM state immediately so a slow API or wallet provider cannot
+    // leave the Logout action appearing stuck.
     auth.logout();
     setAuthed(false);
     setAccount(null);
     setSelectedWalletProvider(null);
-    window.location.assign("/");
+    setNavigationOpen(false);
+    setShowModal(false);
+
+    const serverLogout = authApi.logout().catch(error => {
+      console.warn("Server sign-out did not complete:", error);
+    });
+    const walletLogout = appKit
+      ? Promise.resolve().then(() => appKit.disconnect()).catch(error => {
+          console.warn("Wallet disconnect did not complete:", error);
+        })
+      : Promise.resolve();
+    const waitAtMost = (promise, milliseconds) => Promise.race([
+      promise,
+      new Promise(resolve => setTimeout(resolve, milliseconds))
+    ]);
+
+    await Promise.allSettled([
+      waitAtMost(serverLogout, 2800),
+      waitAtMost(walletLogout, 1600)
+    ]);
+    window.location.replace("/");
   };
 
   useEffect(() => {
@@ -140,6 +164,7 @@ export default function App() {
   useEffect(() => {
     if (!appKit) return undefined;
     const unsubscribeAccount = appKit.subscribeAccount(state => {
+      if (logoutInProgressRef.current) return;
       if (state?.isConnected && state?.address) {
         auth.loginWithWallet(state.address);
         setAccount(state.address);
