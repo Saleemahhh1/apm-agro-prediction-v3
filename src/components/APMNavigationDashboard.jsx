@@ -93,7 +93,6 @@ const ITEMS = [
   { id: "wallet-security", title: "Wallet Ownership & Recovery", description: "Verify wallet ownership safely and review recovery guidance", icon: "🛡️" },
   { id: "private", title: "Account & Private", description: "Password management, account privacy and deletion controls", icon: "🔐" },
   { id: "notifications", title: "Notifications & Alerts", description: "Your market and account alert preferences", icon: "🔔" },
-  { id: "logout", title: "Logout", description: "Securely sign out of your APM account and wallet session", icon: "↪" }
 ];
 
 function LeaderboardPanel({ account, profile }) {
@@ -149,11 +148,63 @@ function LeaderboardPanel({ account, profile }) {
   </div>;
 }
 
-function ProfilePanel({ profile, account }) {
-  return <div className="grid gap-3 sm:grid-cols-2">
-    {[["Full name", profile?.fullName], ["Email", profile?.email], ["Country", profile?.country], ["Region / State", profile?.state], ["Account wallet", profile?.walletAddress || account], ["Currency", profile?.currencyCode]].map(([label, value]) =>
-      <div key={label} className="rounded-xl border border-white/10 bg-black/20 p-4"><p className="text-[10px] uppercase tracking-wider text-white/40">{label}</p><p className="mt-2 break-all text-sm font-semibold text-white">{value || "Not provided / not connected"}</p></div>
-    )}
+function ProfilePanel({ profile, account, onOpenLogout }) {
+  const fields = [
+    ["Full name", profile?.fullName],
+    ["Email address", profile?.email],
+    ["Phone number", profile?.phoneNumber],
+    ["Country", profile?.country],
+    ["Region / State", profile?.state],
+    ["Postal code", profile?.postalCode],
+    ["Connected wallet", profile?.walletAddress || account],
+    ["Preferred currency", profile?.currencyCode ? `${profile.currencyCode} (${profile.currencySymbol || ""})` : null],
+    ["Email verification", profile?.email ? (profile.emailVerified ? "Verified" : "Not verified") : null],
+    ["APM account ID", profile?.id],
+    ["Accepted terms version", profile?.acceptedTermsVersion]
+  ];
+
+  return <div className="space-y-5">
+    <div className="grid gap-3 sm:grid-cols-2">
+      {fields.map(([label, value]) =>
+        <div key={label} className="rounded-xl border border-white/10 bg-black/20 p-4">
+          <p className="text-[10px] uppercase tracking-wider text-white/40">{label}</p>
+          <p className="mt-2 break-all text-sm font-semibold text-white">{value || "Not provided / not connected"}</p>
+        </div>
+      )}
+    </div>
+    <div className="rounded-2xl border border-red-400/20 bg-red-950/10 p-4 sm:p-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h3 className="text-sm font-bold text-red-200">Logout from APM</h3>
+          <p className="mt-1 max-w-2xl text-xs leading-5 text-white/55">Open the secure logout screen to review what happens before signing out and disconnecting your wallet.</p>
+        </div>
+        <button type="button" onClick={onOpenLogout} className="shrink-0 rounded-xl border border-red-400/40 bg-red-500/10 px-5 py-3 text-sm font-bold text-red-200 transition hover:bg-red-500/15">Open Logout dashboard</button>
+      </div>
+    </div>
+  </div>;
+}
+
+function LogoutDashboard({ onConfirm, onCancel }) {
+  return <div className="mx-auto max-w-2xl space-y-5">
+    <div className="rounded-2xl border border-red-400/25 bg-red-950/15 p-5 sm:p-7">
+      <div className="flex h-12 w-12 items-center justify-center rounded-full border border-red-300/25 bg-red-400/10 text-2xl text-red-200">↪</div>
+      <p className="mt-5 text-[10px] font-bold uppercase tracking-[.2em] text-red-200">APM ACCOUNT SECURITY</p>
+      <h3 className="mt-2 text-2xl font-extrabold text-white">Logout from APM?</h3>
+      <p className="mt-3 text-sm leading-6 text-white/65">Please confirm that you want to end your APM session. When you confirm, APM will sign you out and automatically request disconnection of your connected wallet.</p>
+      <div className="mt-4 rounded-xl border border-apmGold/20 bg-apmGold/[.05] p-4">
+        <p className="text-xs font-bold text-apmGold">What happens next?</p>
+        <ul className="mt-2 space-y-2 text-xs leading-5 text-white/65">
+          <li>• Your APM login session will be ended.</li>
+          <li>• Your connected wallet will be disconnected from the APM app.</li>
+          <li>• The next time you use wallet features in APM, you will need to connect your wallet again.</li>
+          <li>• Your wallet, blockchain assets and on-chain transactions will not be deleted or changed.</li>
+        </ul>
+      </div>
+    </div>
+    <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+      <button type="button" onClick={onCancel} className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white/70 hover:bg-white/5">Cancel · Stay signed in</button>
+      <button type="button" onClick={onConfirm} className="rounded-xl border border-red-400/40 bg-red-500/15 px-5 py-3 text-sm font-bold text-red-200 hover:bg-red-500/25">Yes, logout & disconnect wallet</button>
+    </div>
   </div>;
 }
 
@@ -226,30 +277,46 @@ function ExplorerPanel() {
 }
 
 export default function APMNavigationDashboard({ account, profile, onProfileUpdated, markets = [], onClose, onLogout, initialSearch = "" }) {
-  const [active, setActive] = useState("profile");
+  const [active, setActive] = useState(null);
   const [query, setQuery] = useState(initialSearch);
   const visibleItems = useMemo(() => ITEMS.filter(item => (item.title + " " + item.description).toLowerCase().includes(query.toLowerCase())), [query]);
-  const selected = ITEMS.find(item => item.id === active) || ITEMS[0];
+  const selected = active === "logout"
+    ? { title: "Logout", description: "Confirm sign-out and wallet disconnection", icon: "↪" }
+    : ITEMS.find(item => item.id === active);
+
+  const renderFeature = () => {
+    if (active === "profile") return <ProfilePanel profile={profile} account={account} onOpenLogout={() => setActive("logout")} />;
+    if (active === "regional") return <RegionalCommodityPrices profile={profile} />;
+    if (active === "global") return <GlobalCommodityPrices />;
+    if (active === "ai") return <><AIHelper address={account} /><p className="mt-3 text-[11px] text-apmGold/70">AI response service is not connected to the production backend yet; the current assistant component is a UI placeholder.</p></>;
+    if (active === "watchlist") return <WatchlistPanel account={account || profile?.email} markets={markets} />;
+    if (active === "leaderboard") return <LeaderboardPanel account={account} profile={profile} />;
+    if (active === "explorer") return <ExplorerPanel />;
+    if (active === "wallet-security") return <WalletSecurityCenter account={account} profile={profile} onProfileUpdated={onProfileUpdated} />;
+    if (active === "private") return <><PasswordChangePanel /><AccountDeletionPanel /></>;
+    if (active === "notifications") return <div className="space-y-3"><p className="text-sm leading-6 text-white/55">Notification controls will be enabled after the notification service is connected to the backend.</p>{["Commodity price movements","Prediction market updates","Transaction confirmations","Account security notices"].map(label => <div key={label} className="flex items-center justify-between rounded-xl border border-white/10 p-3"><span className="text-sm text-white/75">{label}</span><span className="rounded-full bg-apmGold/10 px-2.5 py-1 text-[10px] text-apmGold">Coming soon</span></div>)}</div>;
+    if (active === "logout") return <LogoutDashboard onConfirm={onLogout} onCancel={() => setActive("profile")} />;
+    return null;
+  };
+
   return <main className="mx-auto w-full max-w-7xl px-4 py-6 text-white sm:px-6 sm:py-8">
     <section className="mb-6 overflow-hidden rounded-3xl border border-apmGold/20 bg-gradient-to-br from-[#102319] via-[#10151b] to-[#211b0a] p-5 sm:p-7">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-apmGold">APM AGRO · MEMBER SPACE</p><h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">APM Agro Dashboard</h1><p className="mt-2 text-sm text-white/50">Your profile, agricultural intelligence and account tools in one place.</p></div><button onClick={onClose} className="rounded-xl border border-apmGold/40 px-4 py-2.5 text-sm font-semibold text-apmGold hover:bg-apmGold/10">← Main dashboard</button></div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><p className="text-[10px] font-bold uppercase tracking-[.22em] text-apmGold">APM AGRO · MEMBER SPACE</p><h1 className="mt-2 text-2xl font-extrabold sm:text-3xl">{selected ? selected.title : "APM Agro Dashboard"}</h1><p className="mt-2 text-sm text-white/50">{selected ? selected.description : "Your profile, agricultural intelligence and account tools in one place."}</p></div>
+        <button onClick={() => selected ? setActive(null) : onClose?.()} className="rounded-xl border border-apmGold/40 px-4 py-2.5 text-sm font-semibold text-apmGold hover:bg-apmGold/10">{selected ? "← All features" : "← Main dashboard"}</button>
+      </div>
     </section>
-    <div className="mb-5"><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search dashboard features…" className="w-full rounded-xl border border-white/10 bg-[#080d17] px-4 py-3 text-sm text-white outline-none focus:border-apmGreen/50" /></div>
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {visibleItems.map(item => <button key={item.id} onClick={() => item.id === "logout" ? onLogout?.() : setActive(item.id)} aria-pressed={item.id !== "logout" && active === item.id} className={`rounded-2xl border p-4 text-left transition duration-200 hover:-translate-y-0.5 ${item.id === "logout" ? "border-red-400/25 bg-red-500/[.045] hover:border-red-400/55 hover:bg-red-500/[.09]" : active === item.id ? "border-apmGold/55 bg-apmGold/10" : "border-white/10 bg-white/[.025] hover:border-apmGreen/35"}`}><span className="text-2xl">{item.icon}</span><h2 className={`mt-3 text-sm font-bold ${item.id === "logout" ? "text-red-200" : "text-white"}`}>{item.title}</h2><p className="mt-1 text-xs leading-5 text-white/45">{item.description}</p></button>)}
-    </div>
-    <section className="mt-6 rounded-2xl border border-white/10 bg-white/[.025] p-4 sm:p-6">
-      <div className="mb-5 border-b border-white/10 pb-4"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-apmGold">SELECTED FEATURE</p><h2 className="mt-1 text-xl font-bold">{selected.title}</h2></div>
-      {active === "profile" && <ProfilePanel profile={profile} account={account} />}
-      {active === "regional" && <RegionalCommodityPrices profile={profile} />}
-      {active === "global" && <GlobalCommodityPrices />}
-      {active === "ai" && <><AIHelper address={account} /><p className="mt-3 text-[11px] text-apmGold/70">AI response service is not connected to the production backend yet; the current assistant component is a UI placeholder.</p></>}
-      {active === "watchlist" && <WatchlistPanel account={account || profile?.email} markets={markets} />}
-      {active === "leaderboard" && <LeaderboardPanel account={account} profile={profile} />}
-      {active === "explorer" && <ExplorerPanel />}
-      {active === "wallet-security" && <WalletSecurityCenter account={account} profile={profile} onProfileUpdated={onProfileUpdated} />}
-      {active === "private" && <><PasswordChangePanel /><AccountDeletionPanel /></>}
-      {active === "notifications" && <div className="space-y-3"><p className="text-sm leading-6 text-white/55">Notification controls will be enabled after the notification service is connected to the backend.</p>{["Commodity price movements","Prediction market updates","Transaction confirmations","Account security notices"].map(label => <div key={label} className="flex items-center justify-between rounded-xl border border-white/10 p-3"><span className="text-sm text-white/75">{label}</span><span className="rounded-full bg-apmGold/10 px-2.5 py-1 text-[10px] text-apmGold">Coming soon</span></div>)}</div>}
-    </section>
+
+    {!selected ? <>
+      <div className="mb-5"><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Search dashboard features…" className="w-full rounded-xl border border-white/10 bg-[#080d17] px-4 py-3 text-sm text-white outline-none focus:border-apmGreen/50" /></div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {visibleItems.map(item => <button key={item.id} onClick={() => setActive(item.id)} className="rounded-2xl border border-white/10 bg-white/[.025] p-4 text-left transition duration-200 hover:-translate-y-0.5 hover:border-apmGreen/35">
+          <span className="text-2xl">{item.icon}</span><h2 className="mt-3 text-sm font-bold text-white">{item.title}</h2><p className="mt-1 text-xs leading-5 text-white/45">{item.description}</p><span className="mt-3 inline-flex text-[10px] font-bold uppercase tracking-wider text-apmGold">Open dashboard →</span>
+        </button>)}
+      </div>
+    </> : <section className="rounded-2xl border border-white/10 bg-white/[.025] p-4 sm:p-6">
+      <div className="mb-5 border-b border-white/10 pb-4"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-apmGold">DEDICATED FEATURE DASHBOARD</p><h2 className="mt-1 text-xl font-bold">{selected.title}</h2></div>
+      {renderFeature()}
+    </section>}
   </main>;
 }
