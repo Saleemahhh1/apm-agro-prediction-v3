@@ -167,14 +167,15 @@ async function queryFilterInChunks(market, filter, fromBlock, toBlock) {
   const logs = [];
   let start = fromBlock;
   let chunkSize = baseChunkSize;
+  let minimumRangeAttempts = 0;
 
   while (start <= toBlock) {
     const end = Math.min(start + chunkSize - 1, toBlock);
-    let attempt = 0;
     try {
       const chunkLogs = await market.queryFilter(filter, start, end);
       logs.push(...chunkLogs);
       start = end + 1;
+      minimumRangeAttempts = 0;
       // Gradually return to the configured range after a smaller chunk succeeds.
       if (chunkSize < baseChunkSize) chunkSize = Math.min(baseChunkSize, chunkSize * 2);
     } catch (error) {
@@ -183,9 +184,9 @@ async function queryFilterInChunks(market, filter, fromBlock, toBlock) {
         await new Promise(resolve => setTimeout(resolve, 500));
         continue;
       }
-      if (attempt >= 2) throw error;
-      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)));
-      attempt += 1;
+      if (minimumRangeAttempts >= 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** minimumRangeAttempts)));
+      minimumRangeAttempts += 1;
     }
   }
   return logs;
