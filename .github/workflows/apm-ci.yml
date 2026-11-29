@@ -2,7 +2,7 @@ name: APM-Agro CI
 
 on:
   push:
-    branches: [apm-phase-8-auth-backend]
+    branches: [apm-phase-8-auth-backend, main]
   pull_request:
     branches: [apm-phase-8-auth-backend]
 
