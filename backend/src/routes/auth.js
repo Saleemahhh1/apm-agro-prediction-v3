@@ -464,20 +464,40 @@ router.put("/watchlist", requireAuth, async (req, res, next) => {
 });
 router.post("/logout", async (req, res) => {
   const token = req.cookies?.[cookieName()];
+
   if (token) {
     try {
       const payload = jwt.verify(token, process.env.JWT_SECRET, { issuer: "apm-agro", algorithms: ["HS256"] });
-      const user = await User.findById(payload.sub);
-      if (user && (payload.sv ?? 0) === (user.sessionVersion || 0)) {
-        user.sessionVersion = (user.sessionVersion || 0) + 1;
-        await user.save();
-      }
-    } catch {
-      // Always clear the browser cookie, including expired or invalid sessions.
+      const expectedVersion = payload.sv ?? 0;
+      // Atomically revoke the current session without waiting indefinitely for
+      // a slow database connection. The browser cookie is cleared either way.
+      const revocation = User.updateOne(
+        {
+          _id: payload.sub,
+          $or: [
+            { sessionVersion: expectedVersion },
+            { sessionVersion: { $exists: false } }
+          ]
+        },
+        { $inc: { sessionVersion: 1 } }
+      ).exec().catch(error => {
+        console.warn("Session revocation during logout did not complete:", error?.message || error);
+      });
+
+      let timeoutId;
+      await Promise.race([
+        revocation,
+        new Promise(resolve => { timeoutId = setTimeout(resolve, 1200); })
+      ]);
+      if (timeoutId) clearTimeout(timeoutId);
+    } catch (error) {
+      // Invalid/expired tokens must not prevent the browser cookie being cleared.
+      console.warn("Logout token verification did not complete:", error?.message || error);
     }
   }
+
   res.clearCookie(cookieName(), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
-  res.json({ message: "Signed out successfully." });
+  return res.json({ message: "Signed out successfully." });
 });
 
 export default router;
