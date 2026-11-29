@@ -139,7 +139,7 @@ export default function App() {
     const serverLogout = authApi.logout().catch(error => {
       console.warn("Server sign-out did not complete:", error);
     });
-    const walletLogout = appKit && account
+    const walletLogout = appKit
       ? Promise.resolve().then(() => appKit.disconnect()).catch(error => {
           console.warn("Wallet disconnect did not complete:", error);
         })
