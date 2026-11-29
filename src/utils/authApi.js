@@ -1,17 +1,31 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
 
 async function request(path, options = {}) {
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    credentials: "include",
-    headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...options.headers
+  const { timeoutMs = 15000, ...fetchOptions } = options;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(`${API_BASE}${path}`, {
+      ...fetchOptions,
+      credentials: "include",
+      signal: controller.signal,
+      headers: {
+        ...(fetchOptions.body ? { "Content-Type": "application/json" } : {}),
+        ...fetchOptions.headers
+      }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.message || "The request could not be completed.");
+    return data;
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error("The request timed out. Please check your connection and try again.");
     }
-  });
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.message || "The request could not be completed.");
-  return data;
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 export const authApi = {
@@ -34,5 +48,5 @@ export const authApi = {
   getWatchlist: () => request("/api/auth/watchlist"),
   getLeaderboard: () => request("/api/leaderboard"),
   updateWatchlist: items => request("/api/auth/watchlist", { method: "PUT", body: JSON.stringify({ items }) }),
-  logout: () => request("/api/auth/logout", { method: "POST" })
+  logout: () => request("/api/auth/logout", { method: "POST", timeoutMs: 2500 })
 };
