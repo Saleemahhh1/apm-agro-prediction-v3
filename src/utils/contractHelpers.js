@@ -161,24 +161,31 @@ async function mapWithConcurrency(items, limit, mapper) {
 
 async function queryFilterInChunks(market, filter, fromBlock, toBlock) {
   const configuredChunkSize = Number(import.meta.env.VITE_ACTIVITY_BLOCK_RANGE || 5000);
-  const chunkSize = Number.isFinite(configuredChunkSize)
+  const baseChunkSize = Number.isFinite(configuredChunkSize)
     ? Math.min(10000, Math.max(500, Math.floor(configuredChunkSize)))
     : 5000;
   const logs = [];
+  let start = fromBlock;
+  let chunkSize = baseChunkSize;
 
-  for (let start = fromBlock; start <= toBlock; start += chunkSize) {
+  while (start <= toBlock) {
     const end = Math.min(start + chunkSize - 1, toBlock);
     let attempt = 0;
-    while (true) {
-      try {
-        const chunkLogs = await market.queryFilter(filter, start, end);
-        logs.push(...chunkLogs);
-        break;
-      } catch (error) {
-        if (attempt >= 2) throw error;
-        await new Promise(resolve => setTimeout(resolve, 400 * (2 ** attempt)));
-        attempt += 1;
+    try {
+      const chunkLogs = await market.queryFilter(filter, start, end);
+      logs.push(...chunkLogs);
+      start = end + 1;
+      // Gradually return to the configured range after a smaller chunk succeeds.
+      if (chunkSize < baseChunkSize) chunkSize = Math.min(baseChunkSize, chunkSize * 2);
+    } catch (error) {
+      if (chunkSize > 500) {
+        chunkSize = Math.max(500, Math.floor(chunkSize / 2));
+        await new Promise(resolve => setTimeout(resolve, 500));
+        continue;
       }
+      if (attempt >= 2) throw error;
+      await new Promise(resolve => setTimeout(resolve, 500 * (2 ** attempt)));
+      attempt += 1;
     }
   }
   return logs;
