@@ -157,8 +157,8 @@ CI checks JavaScript syntax and builds the frontend. They do not constitute a li
 
 ## Live project
 
-- Frontend: https://apm-agro-prediction.vercel.app
-- Source: https://github.com/Saleemahhh1/apm-agro-prediction
+- Frontend: https://apm-agro-prediction-v3-izw6k6vio.vercel.app/
+- Source: https://github.com/Saleemahhh1/apm-agro-prediction-v3
 
 
 _Last master-upgrade CI workflow configuration refreshed._
