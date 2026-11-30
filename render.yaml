@@ -1,24 +1,27 @@
 services:
   - type: web
-    name: apm-agro-api
+    name: apm-agro-api-bvln
     runtime: node
     plan: free
     rootDir: backend
     buildCommand: npm install
     startCommand: npm start
     healthCheckPath: /api/health
+    autoDeployTrigger: commit
     envVars:
       - key: NODE_ENV
         value: production
+      - key: NODE_VERSION
+        value: 22.22.0
+      - key: API_PUBLIC_URL
+        value: https://apm-agro-api-bvln.onrender.com
+      - key: CLIENT_URL
+        value: https://apm-agro-prediction-v3-izw6k6vio.vercel.app
       - key: COOKIE_NAME
         value: apm_session
-      - key: CLIENT_URL
-        value: https://apm-agro-prediction-v2.vercel.app
       - key: MONGODB_URI
         sync: false
       - key: JWT_SECRET
-        sync: false
-      - key: API_PUBLIC_URL
         sync: false
       - key: RESEND_API_KEY
         sync: false
