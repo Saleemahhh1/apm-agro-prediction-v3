@@ -95,32 +95,80 @@ test("regional commodity adapter reports upstream errors rather than fabricated 
   );
 });
 
-test("global benchmark adapter returns only verified USD observations", async () => {
+test("global benchmark returns the five newest verified international markets with FAO USD/kg conversion", async () => {
+  const riceSeries = Array.from({length:6},(_,index)=>({
+    uuid:`global-rice-${index+1}`,
+    commodity:"Rice",
+    currency:"USD",
+    country_name:`Country ${index+1}`,
+    iso3_country_code:`C0${index+1}`,
+    market:`Rice Export Market ${index+1}`,
+    measure_unit_label:"tonne",
+    periodicity:[{period:"monthly"}]
+  }));
   const series = [
-    {uuid:"global-rice",commodity:"Rice",currency:"USD",market:"Thai 5% broken export",measure_unit_label:"tonne",periodicity:[{period:"monthly"}]},
-    {uuid:"global-maize",commodity:"Maize",currency:"EUR",market:"Export benchmark",measure_unit_label:"tonne",periodicity:[{period:"monthly"}]},
-    {uuid:"global-potato",commodity:"Potatoes",currency:"EUR",market:"Potato export",measure_unit_label:"tonne",periodicity:[{period:"monthly"}]}
+    riceSeries[0],
+    {uuid:"global-maize",commodity:"Maize",currency:"EUR",country_name:"Argentina",iso3_country_code:"ARG",market:"Maize Export Market",measure_unit_label:"tonne",periodicity:[{period:"monthly"}]},
+    {uuid:"global-potato",commodity:"Potatoes",currency:"EUR",country_name:"Country P",market:"Potato Export Market",measure_unit_label:"tonne",periodicity:[{period:"monthly"}]},
+    ...riceSeries.slice(1)
   ];
+  const dates = ["2026-01-01","2026-11-02","2026-11-03","2026-11-04","2026-11-05","2026-11-06"];
   const fetchImpl = async url => {
     const parsed = new URL(url);
     if(parsed.pathname.endsWith("/FpmaSerieInternational/")) return {ok:true,json:async()=>({results:series})};
     if(parsed.pathname.endsWith("/FpmaSeriePrice/")){
       const uuids=parsed.searchParams.get("uuid__in").split(",");
-      return {ok:true,json:async()=>({results:uuids.map(uuid=>({uuid,datapoints:[{
-        date:"2026-10-01",price_value:850,price_value_dollar:uuid==="global-rice"?850:null,
-        periodicity:"monthly"
-      }]}))})};
+      return {ok:true,json:async()=>({results:uuids.map(uuid=>{
+        const index=Number(uuid.split("-").at(-1))-1;
+        const isRice=uuid.startsWith("global-rice-");
+        return {uuid,datapoints:[{
+          date:isRice?dates[index]:"2026-11-01",
+          price_value:uuid==="global-maize"?210:850,
+          price_value_dollar:uuid==="global-potato"?null:(uuid==="global-maize"?210:850),
+          conversion_factor:uuid==="global-potato"?null:0.001,
+          periodicity:"monthly"
+        }]};
+      })})};
     }
     throw new Error("Unexpected FPMA endpoint");
   };
   const result=await getGlobalCommodityPrices({fetchImpl});
   const rice=result.commodities.find(item=>item.id==="rice");
   const maize=result.commodities.find(item=>item.id==="maize");
+  const potato=result.commodities.find(item=>item.id==="potato");
   assert.equal(result.currency,"USD");
-  assert.equal(rice.records[0].priceUSD,850);
-  assert.deepEqual(rice.records[0].history,[{date:"2026-10-01",priceUSD:850}]);
-  assert.equal(maize.status,"no_data");
+  assert.equal(rice.records.length,5);
+  assert.deepEqual(rice.records.map(item=>item.date),[
+    "2026-11-06","2026-11-05","2026-11-04","2026-11-03","2026-11-02"
+  ]);
+  assert.equal(rice.records[0].priceUSD,0.85);
+  assert.equal(rice.records[0].unit,"kg");
+  assert.equal(rice.records[0].unitNormalized,true);
+  assert.equal(rice.records[0].country,"Country 6");
+  assert.equal(rice.records[0].market,"Rice Export Market 6");
+  assert.deepEqual(rice.records[0].history,[{date:"2026-11-06",priceUSD:0.85}]);
+  assert.equal(maize.records[0].priceUSD,0.21);
+  assert.equal(maize.records[0].unit,"kg");
+  assert.equal(potato.status,"no_data");
   assert.equal(result.commodities.find(item=>item.id==="fertilizer").status,"source_unavailable");
+});
+
+test("global benchmark preserves the source unit when FAO has no usable conversion factor", async () => {
+  const fetchImpl = async url => {
+    const parsed = new URL(url);
+    if(parsed.pathname.endsWith("/FpmaSerieInternational/")) return {ok:true,json:async()=>({results:[
+      {uuid:"rice-no-factor",commodity:"Rice",currency:"USD",country_name:"Thailand",market:"Thai export market",measure_unit_label:"bag",periodicity:[{period:"monthly"}]}
+    ]})};
+    if(parsed.pathname.endsWith("/FpmaSeriePrice/")) return {ok:true,json:async()=>({results:[
+      {uuid:"rice-no-factor",datapoints:[{date:"2026-11-01",price_value:25,price_value_dollar:25,conversion_factor:null,periodicity:"monthly"}]}
+    ]})};
+    throw new Error("Unexpected FPMA endpoint");
+  };
+  const result=await getGlobalCommodityPrices({fetchImpl});
+  const record=result.commodities.find(item=>item.id==="rice").records[0];
+  assert.equal(record.priceUSD,25);
+  assert.equal(record.unit,"bag");
+  assert.equal(record.unitNormalized,false);
 });
 
 test("regional price currency conversion preserves source values and records FX provenance", async () => {
