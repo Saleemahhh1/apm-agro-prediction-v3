@@ -7,9 +7,9 @@ export default function GlobalCommodityPrices(){
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
 
-  const load=useCallback(async()=>{
+  const load=useCallback(async({refresh=false}={})=>{
     setLoading(true);setError("");
-    try{setData(await authApi.globalCommodityPrices());}
+    try{setData(await authApi.globalCommodityPrices({refresh}));}
     catch(err){setError(err?.message||"Global benchmark prices are temporarily unavailable.");}
     finally{setLoading(false);}
   },[]);
@@ -23,7 +23,7 @@ export default function GlobalCommodityPrices(){
           <h2 className="mt-1 text-lg font-bold text-white">International Commodity Benchmarks</h2>
           <p className="mt-1 text-xs text-white/50">International export-market observations shown in US dollars.</p>
         </div>
-        <button type="button" onClick={load} disabled={loading} className="rounded-lg border border-apmGold/30 px-3 py-2 text-xs font-semibold text-apmGold transition hover:bg-apmGold/10 disabled:opacity-50">{loading?"Updating…":"Refresh benchmarks"}</button>
+        <button type="button" onClick={()=>load({refresh:true})} disabled={loading} className="rounded-lg border border-apmGold/30 px-3 py-2 text-xs font-semibold text-apmGold transition hover:bg-apmGold/10 disabled:opacity-50">{loading?"Updating…":"Refresh benchmarks"}</button>
       </div>
       {error&&<p role="alert" className="mt-4 rounded-lg border border-red-400/25 bg-red-500/10 p-3 text-xs text-red-100">{error}</p>}
       {!data&&loading&&<p className="mt-5 text-sm text-white/50">Loading international benchmark observations…</p>}
