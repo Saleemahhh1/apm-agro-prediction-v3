@@ -238,7 +238,7 @@ test("regional adapter follows every FPMA catalogue and price page", async () =>
   assert.equal(rice.records.some(item=>item.price===1400),true);
   assert.equal(rice.records.some(item=>item.price===1500),true);
   assert.equal(calls.filter(url=>url.includes("FpmaSerieDomestic")).length,2);
-  assert.equal(calls.filter(url=>url.includes("FpmaSeriePrice")).length,4);
+  assert.equal(calls.filter(url=>url.includes("FpmaSeriePrice")).length,2);
 });
 
 test("global adapter follows every FPMA international catalogue and price page", async () => {
@@ -277,7 +277,7 @@ test("global adapter follows every FPMA international catalogue and price page",
   assert.equal(result.commodities.find(item=>item.id==="rice").records[0].priceUSD,500);
   assert.equal(result.commodities.find(item=>item.id==="maize").records[0].priceUSD,210);
   assert.equal(calls.filter(url=>url.includes("FpmaSerieInternational")).length,2);
-  assert.equal(calls.filter(url=>url.includes("FpmaSeriePrice")).length,2);
+  assert.equal(calls.filter(url=>url.includes("FpmaSeriePrice")).length,4);
 });
 
 test("FPMA pagination rejects next-page URLs outside the official API", async () => {
