@@ -2,7 +2,7 @@ name: APM-Agro CI
 
 on:
   push:
-    branches: [apm-phase-8-auth-backend, main]
+    branches: [apm-phase-8-auth-backend, main, feature/apm-commodity-intelligence-v2]
   pull_request:
     branches: [apm-phase-8-auth-backend, main]
 
