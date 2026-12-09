@@ -24,11 +24,11 @@ export default function RegionalCommodityPrices({ profile }) {
   const [loading,setLoading] = useState(false);
   const [error,setError] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async ({ refresh = false } = {}) => {
     if (!profile?.country) return;
     setLoading(true); setError("");
     try {
-      setData(await authApi.regionalCommodityPrices());
+      setData(await authApi.regionalCommodityPrices({ refresh }));
     } catch (err) {
       setError(err?.message || "Regional prices are temporarily unavailable.");
     } finally { setLoading(false); }
@@ -44,7 +44,7 @@ export default function RegionalCommodityPrices({ profile }) {
           <h2 className="mt-1 text-lg font-bold text-white">Current Commodity Prices</h2>
           <p className="mt-1 text-xs text-white/50">{profile?.state ? `${profile.state}, ${profile.country}` : profile?.country || "Your region"} · Converted to your profile currency when a verified FX quote is available; original source prices remain identifiable</p>
         </div>
-        <button type="button" onClick={load} disabled={loading || !profile?.country} className="rounded-lg border border-apmGreen/30 px-3 py-2 text-xs font-semibold text-apmGreen transition hover:bg-apmGreen/10 disabled:opacity-50">{loading ? "Updating…" : "Refresh prices"}</button>
+        <button type="button" onClick={() => load({ refresh:true })} disabled={loading || !profile?.country} className="rounded-lg border border-apmGreen/30 px-3 py-2 text-xs font-semibold text-apmGreen transition hover:bg-apmGreen/10 disabled:opacity-50">{loading ? "Updating…" : "Refresh prices"}</button>
       </div>
 
       {loading && !data ? <p className="mt-5 text-sm text-white/50">Loading verified market observations…</p> : null}
