@@ -33,6 +33,35 @@ test("regional commodity adapter returns latest local-currency observations and 
   assert.equal(result.commodities.find(item=>item.id==="fertilizer").status,"source_unavailable");
 });
 
+test("regional adapter keeps countrywide markets separate from explicit state matches", async () => {
+  const series = [
+    {uuid:"rice-gombe",iso3_country_code:"NGA",commodity:"Rice",price_type:"RETAIL",market:"Gombe Main Market",admin_unit1:"Gombe",currency:"NGN",measure_unit_label:"kg",periodicity:[{period:"monthly"}]},
+    {uuid:"rice-kano",iso3_country_code:"NGA",commodity:"Rice",price_type:"RETAIL",market:"Kano Central Market",admin_unit1:"Kano",currency:"NGN",measure_unit_label:"kg",periodicity:[{period:"monthly"}]},
+    {uuid:"rice-name-only",iso3_country_code:"NGA",commodity:"Rice",price_type:"RETAIL",market:"Gombe Rice Market",admin_unit1:"Kaduna",currency:"NGN",measure_unit_label:"kg",periodicity:[{period:"monthly"}]}
+  ];
+  const fetchImpl = async url => {
+    const parsed = new URL(url);
+    if (parsed.pathname.endsWith("/FpmaSerieDomestic/")) {
+      return {ok:true,json:async()=>({results:series})};
+    }
+    if (parsed.pathname.endsWith("/FpmaSeriePrice/")) {
+      const uuids = parsed.searchParams.get("uuid__in").split(",");
+      return {ok:true,json:async()=>({results:uuids.map((uuid,index)=>({
+        uuid,datapoints:[{date:"2026-11-01",price_value:1000+index,periodicity:"monthly"}]
+      }))})};
+    }
+    throw new Error("Unexpected FPMA endpoint");
+  };
+
+  const result = await getRegionalCommodityPrices({country:"Nigeria",state:"Gombe",currencyCode:"NGN",fetchImpl});
+  const rice = result.commodities.find(item=>item.id==="rice");
+  assert.equal(rice.countrywideRecords.length,3);
+  assert.deepEqual(rice.records.map(item=>item.market),["Gombe Main Market"]);
+  assert.equal(rice.countrywideRecords.some(item=>item.market==="Kano Central Market"),true);
+  assert.equal(rice.records.some(item=>item.market==="Gombe Rice Market"),false);
+  assert.equal("seriesUuid" in rice.records[0],false);
+});
+
 test("regional commodity adapter does not fabricate prices for countries without a mapped code", async () => {
   const result = await getRegionalCommodityPrices({country:"Unknown Country",currencyCode:"XXX",fetchImpl:async()=>{throw new Error("Should not fetch");}});
   assert.equal(result.countryCode,undefined);
@@ -115,6 +144,22 @@ test("regional price currency conversion preserves source values and records FX 
   assert.equal(record.displayCurrency,"USD");
   assert.equal(record.fxDate,"Thu, 26 Nov 2026 00:02:31 +0000");
   assert.equal(record.fxProvider,"ExchangeRate-API Open Access (daily reference rates)");
+});
+
+test("regional FX conversion also converts countrywide market records", async () => {
+  const input = {
+    commodities:[{
+      id:"rice",
+      records:[{price:100,currency:"NGN"}],
+      countrywideRecords:[{price:200,currency:"NGN"}]
+    }]
+  };
+  const result = await convertRegionalPricesToCurrency(input,"USD",{
+    fetchImpl:async()=>({ok:true,json:async()=>({result:"success",time_last_update_utc:"2026-11-01",rates:{USD:0.001}})})
+  });
+  const rice = result.commodities[0];
+  assert.equal(rice.records[0].convertedPrice,0.1);
+  assert.equal(rice.countrywideRecords[0].convertedPrice,0.2);
 });
 
 test("regional price currency conversion leaves source price visible when FX is unavailable", async () => {
