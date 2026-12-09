@@ -43,6 +43,53 @@ async function fetchJson(url, fetchImpl) {
   return response.json();
 }
 
+const FPMA_API_ORIGIN = new URL(FPMA_BASE).origin;
+const FPMA_API_PATH = new URL(FPMA_BASE).pathname;
+const MAX_FPMA_PAGES = 1000;
+
+// Follow every advertised FPMA page, restricted to the official API origin and path.
+async function fetchAllPages(url, fetchImpl) {
+  let nextUrl = new URL(url, FPMA_BASE);
+  const visited = new Set();
+  const results = [];
+  let pageCount = 0;
+  while (nextUrl) {
+    if (nextUrl.origin !== FPMA_API_ORIGIN || !nextUrl.pathname.startsWith(FPMA_API_PATH)) {
+      throw new Error("FPMA pagination returned a URL outside the official API.");
+    }
+    const pageUrl = nextUrl.toString();
+    if (visited.has(pageUrl)) throw new Error("FPMA pagination returned a repeated page URL.");
+    visited.add(pageUrl);
+    pageCount += 1;
+    if (pageCount > MAX_FPMA_PAGES) throw new Error("FPMA pagination exceeded the safety limit; results may be incomplete.");
+    const payload = await fetchJson(pageUrl, fetchImpl);
+    if (Array.isArray(payload)) {
+      if (pageCount > 1) throw new Error("FPMA returned an unexpected array after paginated results.");
+      results.push(...payload);
+      nextUrl = null;
+      continue;
+    }
+    if (!payload || !Array.isArray(payload.results)) throw new Error("FPMA returned an invalid paginated response.");
+    results.push(...payload.results);
+    nextUrl = payload.next ? new URL(payload.next, pageUrl) : null;
+  }
+  return results;
+}
+
+function mergePriceObservations(pages) {
+  const bySeries = new Map();
+  for (const item of pages) {
+    if (!item?.uuid) continue;
+    const observations = bySeries.get(item.uuid) || new Map();
+    for (const point of asArray(item.datapoints)) {
+      const key = point.id ?? point.date;
+      if (key !== undefined && key !== null) observations.set(String(key), point);
+    }
+    bySeries.set(item.uuid, observations);
+  }
+  return new Map([...bySeries].map(([uuid, observations]) => [uuid, [...observations.values()]]));
+}
+
 export async function getRegionalCommodityPrices({ country, state = "", currencyCode = "", fetchImpl = fetch }) {
   const iso3 = COUNTRY_ISO3[country];
   if (!iso3) {
@@ -50,8 +97,7 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
   }
 
   const query = new URLSearchParams({ iso3_country_codes:iso3, newerThan:"2023-01-01", page_size:"250" });
-  const catalogue = await fetchJson(`${FPMA_BASE}/FpmaSerieDomestic/?${query}`, fetchImpl);
-  const allSeries = asArray(catalogue.results || catalogue);
+  const allSeries = await fetchAllPages(`${FPMA_BASE}/FpmaSerieDomestic/?${query}`, fetchImpl);
   const countrySeries = allSeries.filter(series => series.iso3_country_code === iso3);
   const commodities = [];
 
@@ -90,11 +136,10 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
     const priceResults = await Promise.all(batches.map(async batch => {
       const ids = batch.series.map(item => item.uuid);
       const params = new URLSearchParams({ uuid__in:ids.join(","), periodicity:batch.period });
-      const payload = await fetchJson(`${FPMA_BASE}/FpmaSeriePrice/?${params}`, fetchImpl);
-      return asArray(payload.results);
+      return fetchAllPages(`${FPMA_BASE}/FpmaSeriePrice/?${params}`, fetchImpl);
     }));
 
-    const datapoints = new Map(priceResults.flat().map(item => [item.uuid,item.datapoints]));
+    const datapoints = mergePriceObservations(priceResults.flat());
     const records = matches.map(series => {
       const point = latestPoint(datapoints.get(series.uuid));
       if (!point) return null;
@@ -189,8 +234,7 @@ export async function convertRegionalPricesToCurrency(data, targetCurrency, { fe
 }
 
 export async function getGlobalCommodityPrices({ fetchImpl = fetch } = {}) {
-  const catalogue = await fetchJson(`${FPMA_BASE}/FpmaSerieInternational/?page_size=500`, fetchImpl);
-  const allSeries = asArray(catalogue.results || catalogue);
+  const allSeries = await fetchAllPages(`${FPMA_BASE}/FpmaSerieInternational/?page_size=500`, fetchImpl);
   const commodities = [];
 
   for (const commodity of COMMODITIES) {
@@ -219,10 +263,9 @@ export async function getGlobalCommodityPrices({ fetchImpl = fetch } = {}) {
     }
     const priceResults = await Promise.all(batches.map(async batch => {
       const params = new URLSearchParams({uuid__in:batch.series.map(item=>item.uuid).join(","),periodicity:batch.period});
-      const payload = await fetchJson(`${FPMA_BASE}/FpmaSeriePrice/?${params}`,fetchImpl);
-      return asArray(payload.results);
+      return fetchAllPages(`${FPMA_BASE}/FpmaSeriePrice/?${params}`, fetchImpl);
     }));
-    const datapoints = new Map(priceResults.flat().map(item=>[item.uuid,item.datapoints]));
+    const datapoints = mergePriceObservations(priceResults.flat());
     const records = matches.map(series => {
       const points = asArray(datapoints.get(series.uuid));
       const currency = asText(series.currency) || asText(series.currency_code);
