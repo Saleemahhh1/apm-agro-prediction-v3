@@ -172,11 +172,11 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
         source:asText(series.source) || "FAO GIEWS FPMA",
         conversionFactor:Number.isFinite(Number(point.conversion_factor)) ? Number(point.conversion_factor) : null
       };
-    }).filter(Boolean).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
+    }).filter(Boolean).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 
     const recordByUuid = new Map(records.map(record => [record.seriesUuid,record]));
-    const countrywideRecords = countryMatches.map(series => recordByUuid.get(series.uuid)).filter(Boolean);
-    const stateRecords = stateMatches.map(series => recordByUuid.get(series.uuid)).filter(Boolean);
+    const countrywideRecords = countryMatches.map(series => recordByUuid.get(series.uuid)).filter(Boolean).slice(0,5);
+    const stateRecords = stateMatches.map(series => recordByUuid.get(series.uuid)).filter(Boolean).slice(0,5);
     const stateSelected = Boolean(normalizedState);
     commodities.push({
       id:commodity.id,label:commodity.label,
