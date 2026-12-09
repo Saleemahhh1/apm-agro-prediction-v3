@@ -74,7 +74,7 @@ test("regional commodity adapter does not substitute profile currency when sourc
     const parsed = new URL(url);
     if (parsed.pathname.endsWith("/FpmaSerieDomestic/")) {
       return { ok:true, json:async()=>({results:[
-        {uuid:"rice-no-currency",iso3_country_code:"NGA",commodity:"Rice",price_type:"RETAIL",market:"Kano",measure_unit_label:"kg",periodicity:[{period:"weekly"}]}
+        {uuid:"rice-no-currency",iso3_country_code:"NGA",commodity:"Rice",price_type:"RETAIL",market:"Kano",admin_unit1:"Kano",measure_unit_label:"kg",periodicity:[{period:"weekly"}]}
       ]}) };
     }
     if (parsed.pathname.endsWith("/FpmaSeriePrice/")) {
@@ -150,8 +150,8 @@ test("regional FX conversion also converts countrywide market records", async ()
   const input = {
     commodities:[{
       id:"rice",
-      records:[{price:100,currency:"NGN"}],
-      countrywideRecords:[{price:200,currency:"NGN"}]
+      records:[{price:100,currency:"KES"}],
+      countrywideRecords:[{price:200,currency:"KES"}]
     }]
   };
   const result = await convertRegionalPricesToCurrency(input,"GBP",{
