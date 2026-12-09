@@ -22,6 +22,11 @@ export const COMMODITIES = Object.freeze([
 
 const asArray = value => Array.isArray(value) ? value : [];
 const asText = value => typeof value === "string" ? value : (value?.code || value?.iso_code || value?.name || value?.label || "");
+const normalizeAdministrativeUnit = value => asText(value).toLocaleLowerCase()
+  .replace(/\\b(state|province|region)\\b$/i, "")
+  .replace(/[.,]/g, "")
+  .replace(/\\s+/g, " ")
+  .trim();
 const choosePeriod = series => {
   const options = asArray(series.periodicity).map(item => typeof item === "string" ? { period:item, end_date:"" } : item).filter(item => item?.period);
   if (!options.length) return "monthly";
@@ -113,10 +118,10 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
     // Countrywide scope shows real markets catalogued in the country, not a
     // fabricated national average. State scope requires explicit admin metadata.
     const countryMatches = matches.slice(0, 12);
-    const normalizedState = state.trim().toLocaleLowerCase();
+    const normalizedState = normalizeAdministrativeUnit(state);
     const stateMatches = normalizedState ? matches.filter(series =>
-      [asText(series.admin_unit1),asText(series.admin_unit)]
-        .some(value => value.trim().toLocaleLowerCase() === normalizedState)
+      [series.admin_unit1,series.admin_unit]
+        .some(value => normalizeAdministrativeUnit(value) === normalizedState)
     ).slice(0, 12) : [];
     const selectedSeries = [...new Map([...countryMatches,...stateMatches]
       .filter(series => series.uuid)
