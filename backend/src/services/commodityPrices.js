@@ -54,7 +54,7 @@ async function fetchAllPages(url, fetchImpl) {
   const results = [];
   let pageCount = 0;
   while (nextUrl) {
-    if (nextUrl.origin !== FPMA_API_ORIGIN || !nextUrl.pathname.startsWith(FPMA_API_PATH)) {
+    if (nextUrl.origin !== FPMA_API_ORIGIN || !(nextUrl.pathname === FPMA_API_PATH || nextUrl.pathname.startsWith(`${FPMA_API_PATH}/`))) {
       throw new Error("FPMA pagination returned a URL outside the official API.");
     }
     const pageUrl = nextUrl.toString();
