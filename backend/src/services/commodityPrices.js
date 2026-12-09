@@ -109,21 +109,32 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
     let matches = countrySeries.filter(series => commodity.match.test(asText(series.commodity)));
     const retail = matches.filter(series => /retail/i.test(asText(series.price_type)));
     if (retail.length) matches = retail;
+
+    // Countrywide scope shows real markets catalogued in the country, not a
+    // fabricated national average. State scope requires explicit admin metadata.
+    const countryMatches = matches.slice(0, 12);
     const normalizedState = state.trim().toLocaleLowerCase();
     const stateMatches = normalizedState ? matches.filter(series =>
-      [asText(series.admin_unit1),asText(series.admin_unit),asText(series.market),asText(series.market_name)]
-        .some(value => value.toLocaleLowerCase().includes(normalizedState))
-    ) : [];
-    // Never silently present another state's market prices as the user's selected region.
-    if (normalizedState) matches = stateMatches;
-    matches = matches.slice(0, 12);
-    if (!matches.length) {
-      commodities.push({ id:commodity.id,label:commodity.label,status:"no_data",records:[],message:normalizedState ? "No matching price series is currently published for this selected state in FAO FPMA." : "No matching price series is currently published for this country." });
+      [asText(series.admin_unit1),asText(series.admin_unit)]
+        .some(value => value.trim().toLocaleLowerCase() === normalizedState)
+    ).slice(0, 12) : [];
+    const selectedSeries = [...new Map([...countryMatches,...stateMatches]
+      .filter(series => series.uuid)
+      .map(series => [series.uuid,series])).values()];
+
+    if (!selectedSeries.length) {
+      commodities.push({
+        id:commodity.id,label:commodity.label,status:"no_data",records:[],countrywideRecords:[],
+        countrywideStatus:"no_data",stateStatus:normalizedState ? "no_data" : "not_selected",
+        message:"No matching price series is currently published for this country.",
+        countrywideMessage:"No matching price series is currently published for this country.",
+        stateMessage:normalizedState ? "No series with an explicit matching administrative-unit label is currently published for this state." : "Select a state in your APM profile to view state-level prices."
+      });
       continue;
     }
 
     const byPeriod = new Map();
-    for (const series of matches) {
+    for (const series of selectedSeries) {
       const period = choosePeriod(series);
       if (!series.uuid) continue;
       if (!byPeriod.has(period)) byPeriod.set(period, []);
@@ -140,10 +151,11 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
     }));
 
     const datapoints = mergePriceObservations(priceResults.flat());
-    const records = matches.map(series => {
+    const records = selectedSeries.map(series => {
       const point = latestPoint(datapoints.get(series.uuid));
       if (!point) return null;
       return {
+        seriesUuid:series.uuid,
         market:asText(series.market) || asText(series.market_name) || asText(series.admin_unit1) || "Market not specified",
         administrativeArea:asText(series.admin_unit1) || "",
         priceType:asText(series.price_type) || "Market price",
@@ -162,13 +174,26 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
       };
     }).filter(Boolean).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,5);
 
+    const recordByUuid = new Map(records.map(record => [record.seriesUuid,record]));
+    const countrywideRecords = countryMatches.map(series => recordByUuid.get(series.uuid)).filter(Boolean);
+    const stateRecords = stateMatches.map(series => recordByUuid.get(series.uuid)).filter(Boolean);
+    const stateSelected = Boolean(normalizedState);
     commodities.push({
-      id:commodity.id,label:commodity.label,status:records.length ? "available" : "no_data",records,
-      message:records.length ? null : "The catalogue has a series, but no valid price observation was returned."
+      id:commodity.id,label:commodity.label,
+      status:stateSelected ? (stateRecords.length ? "available" : "no_data") : (countrywideRecords.length ? "available" : "no_data"),
+      records:stateSelected ? stateRecords : countrywideRecords,
+      countrywideRecords,
+      countrywideStatus:countrywideRecords.length ? "available" : "no_data",
+      stateStatus:!stateSelected ? "not_selected" : stateRecords.length ? "available" : "no_data",
+      message:stateSelected
+        ? (stateRecords.length ? null : "No series with an explicit matching administrative-unit label is currently published for this state.")
+        : (countrywideRecords.length ? null : "No valid countrywide market observations are currently available."),
+      countrywideMessage:countrywideRecords.length ? null : "No valid countrywide market observations are currently available.",
+      stateMessage:!stateSelected ? "Select a state in your APM profile to view state-level prices." : stateRecords.length ? null : "No series with an explicit matching administrative-unit label is currently published for this state."
     });
   }
 
-  const dates = commodities.flatMap(item=>item.records.map(record=>record.date)).sort();
+  const dates = commodities.flatMap(item=>item.countrywideRecords.map(record=>record.date)).sort();
   return {
     country,state,countryCode:iso3,currencyCode,source:"FAO GIEWS FPMA",
     sourceUrl:"https://www.fao.org/giews/food-prices/price-tool/en/",
@@ -181,7 +206,7 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
 export async function convertRegionalPricesToCurrency(data, targetCurrency, { fetchImpl = fetch } = {}) {
   const target = String(targetCurrency || "").toUpperCase();
   if (!/^[A-Z]{3}$/.test(target)) return { ...data, displayCurrency:null, fxStatus:"target_currency_unavailable" };
-  const records = (data.commodities || []).flatMap(item => item.records || []);
+  const records = (data.commodities || []).flatMap(item => [...(item.records || []),...(item.countrywideRecords || [])]);
   const sourceCurrencies = [...new Set(records.map(record => String(record.currency || "").toUpperCase()).filter(code => /^[A-Z]{3}$/.test(code)))];
   const rates = new Map();
   const rateDates = new Set();
@@ -211,23 +236,25 @@ export async function convertRegionalPricesToCurrency(data, targetCurrency, { fe
       // Keep the original source price visible when an FX quote is unavailable.
     }
   }
+  const convertRecord = record => {
+    const sourceCurrency = String(record.currency || "").toUpperCase();
+    const fx = rates.get(sourceCurrency);
+    if (!fx) return { ...record, originalPrice:record.price, originalCurrency:record.currency || null, convertedPrice:null, displayCurrency:null, fxDate:null };
+    return {
+      ...record,
+      originalPrice:record.price,
+      originalCurrency:sourceCurrency,
+      convertedPrice:sourceCurrency === target ? record.price : Number((record.price * fx.rate).toFixed(6)),
+      displayCurrency:target,
+      fxRate:fx.rate,
+      fxDate:fx.date,
+      fxProvider:fx.provider
+    };
+  };
   const commodities = (data.commodities || []).map(item => ({
     ...item,
-    records:(item.records || []).map(record => {
-      const sourceCurrency = String(record.currency || "").toUpperCase();
-      const fx = rates.get(sourceCurrency);
-      if (!fx) return { ...record, originalPrice:record.price, originalCurrency:record.currency || null, convertedPrice:null, displayCurrency:null, fxDate:null };
-      return {
-        ...record,
-        originalPrice:record.price,
-        originalCurrency:sourceCurrency,
-        convertedPrice:sourceCurrency === target ? record.price : Number((record.price * fx.rate).toFixed(6)),
-        displayCurrency:target,
-        fxRate:fx.rate,
-        fxDate:fx.date,
-        fxProvider:fx.provider
-      };
-    })
+    records:(item.records || []).map(convertRecord),
+    countrywideRecords:(item.countrywideRecords || []).map(convertRecord)
   }));
   const fxStatus = sourceCurrencies.length === 0 ? "not_applicable" : rates.size === sourceCurrencies.length ? "complete" : rates.size > 0 ? "partial" : "unavailable";
   return { ...data, commodities, displayCurrency:target, fxStatus, fxProvider:"ExchangeRate-API Open Access (daily reference rates)", fxDates:[...rateDates] };
