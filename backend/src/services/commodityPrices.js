@@ -23,9 +23,9 @@ export const COMMODITIES = Object.freeze([
 const asArray = value => Array.isArray(value) ? value : [];
 const asText = value => typeof value === "string" ? value : (value?.code || value?.iso_code || value?.name || value?.label || "");
 const normalizeAdministrativeUnit = value => asText(value).toLocaleLowerCase()
-  .replace(/\\b(state|province|region)\\b$/i, "")
+  .replace(/\b(state|province|region)\b$/i, "")
   .replace(/[.,]/g, "")
-  .replace(/\\s+/g, " ")
+  .replace(/\s+/g, " ")
   .trim();
 const choosePeriod = series => {
   const options = asArray(series.periodicity).map(item => typeof item === "string" ? { period:item, end_date:"" } : item).filter(item => item?.period);
