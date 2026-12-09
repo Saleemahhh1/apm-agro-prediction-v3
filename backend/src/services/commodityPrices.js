@@ -118,7 +118,7 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
     if (normalizedState) matches = stateMatches;
     matches = matches.slice(0, 12);
     if (!matches.length) {
-      commodities.push({ id:commodity.id,label:commodity.label,status:"no_data",records:[],message:"No matching price series is currently published for this country." });
+      commodities.push({ id:commodity.id,label:commodity.label,status:"no_data",records:[],message:normalizedState ? "No matching price series is currently published for this selected state in FAO FPMA." : "No matching price series is currently published for this country." });
       continue;
     }
 
