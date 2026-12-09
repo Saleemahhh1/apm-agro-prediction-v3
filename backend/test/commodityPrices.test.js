@@ -154,8 +154,8 @@ test("regional FX conversion also converts countrywide market records", async ()
       countrywideRecords:[{price:200,currency:"NGN"}]
     }]
   };
-  const result = await convertRegionalPricesToCurrency(input,"USD",{
-    fetchImpl:async()=>({ok:true,json:async()=>({result:"success",time_last_update_utc:"2026-11-01",rates:{USD:0.001}})})
+  const result = await convertRegionalPricesToCurrency(input,"GBP",{
+    fetchImpl:async()=>({ok:true,json:async()=>({result:"success",time_last_update_utc:"2026-11-01",rates:{GBP:0.001}})})
   });
   const rice = result.commodities[0];
   assert.equal(rice.records[0].convertedPrice,0.1);
@@ -238,7 +238,7 @@ test("regional adapter follows every FPMA catalogue and price page", async () =>
   assert.equal(rice.records.some(item=>item.price===1400),true);
   assert.equal(rice.records.some(item=>item.price===1500),true);
   assert.equal(calls.filter(url=>url.includes("FpmaSerieDomestic")).length,2);
-  assert.equal(calls.filter(url=>url.includes("FpmaSeriePrice")).length,2);
+  assert.equal(calls.filter(url=>url.includes("FpmaSeriePrice")).length,4);
 });
 
 test("global adapter follows every FPMA international catalogue and price page", async () => {
