@@ -127,12 +127,9 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
     // the catalogue before checking observation dates can hide newer markets.
     const countryMatches = matches.filter(series => series.uuid);
     const normalizedState = normalizeAdministrativeUnit(state);
-    const stateMatches = normalizedState ? countryMatches.filter(series =>
-      [series.admin_unit1,series.admin_unit]
-        .some(value => normalizeAdministrativeUnit(value) === normalizedState)
-    ) : [];
-    const selectedSeries = [...new Map([...countryMatches,...stateMatches]
-      .map(series => [series.uuid,series])).values()];
+    // FAO documents administrative unit 1 on price records. Series-level
+    // metadata is retained only as a fallback when a provider response includes it.
+    const selectedSeries = countryMatches;
 
     if (!selectedSeries.length) {
       commodities.push({
@@ -169,7 +166,7 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
       return {
         seriesUuid:series.uuid,
         market:asText(series.market) || asText(series.market_name) || asText(series.admin_unit1) || "Market not specified",
-        administrativeArea:asText(series.admin_unit1) || "",
+        administrativeArea:asText(point.admin_unit1) || asText(point.admin_unit) || asText(series.admin_unit1) || asText(series.admin_unit) || "",
         priceType:asText(series.price_type) || "Market price",
         price:Number(point.price_value),
         history:asArray(datapoints.get(series.uuid))
@@ -192,18 +189,16 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
       const { seriesUuid, ...publicRecord } = record;
       return publicRecord;
     };
-    const countrySeriesUuids = new Set(countryMatches.map(series => series.uuid));
-    const stateSeriesUuids = new Set(stateMatches.map(series => series.uuid));
     // Select the newest observations across the full matching catalogue,
-    // rather than the first five catalogue entries.
+    // rather than the first five catalogue entries. State matching uses the
+    // administrative unit on the price datapoint where FPMA provides it.
     const countrywideRecords = records
-      .filter(record => countrySeriesUuids.has(record.seriesUuid))
       .slice(0,5)
       .map(stripInternalId);
-    const stateRecords = records
-      .filter(record => stateSeriesUuids.has(record.seriesUuid))
+    const stateRecords = normalizedState ? records
+      .filter(record => normalizeAdministrativeUnit(record.administrativeArea) === normalizedState)
       .slice(0,5)
-      .map(stripInternalId);
+      .map(stripInternalId) : [];
     const stateSelected = Boolean(normalizedState);
     commodities.push({
       id:commodity.id,label:commodity.label,
