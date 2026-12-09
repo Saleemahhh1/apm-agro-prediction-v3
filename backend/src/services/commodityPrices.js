@@ -108,7 +108,13 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
 
   for (const commodity of COMMODITIES) {
     if (commodity.unsupported) {
-      commodities.push({ id:commodity.id,label:commodity.label,status:"source_unavailable",records:[],message:"FAO FPMA domestic food-price series do not provide a verified fertilizer retail-price feed. We will add it only after a reliable source is integrated." });
+      commodities.push({
+        id:commodity.id,label:commodity.label,status:"source_unavailable",records:[],countrywideRecords:[],
+        countrywideStatus:"source_unavailable",stateStatus:"source_unavailable",
+        message:"FAO FPMA domestic food-price series do not provide a verified fertilizer retail-price feed. We will add it only after a reliable source is integrated.",
+        countrywideMessage:"No verified countrywide fertilizer feed is connected.",
+        stateMessage:"No verified state-level fertilizer feed is connected."
+      });
       continue;
     }
     let matches = countrySeries.filter(series => commodity.match.test(asText(series.commodity)));
