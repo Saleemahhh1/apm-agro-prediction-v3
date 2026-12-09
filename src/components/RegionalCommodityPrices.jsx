@@ -83,7 +83,17 @@ export default function RegionalCommodityPrices({ profile }) {
                       </div>
                     </>
                   ) : <p className="mt-3 min-h-16 text-[11px] leading-5 text-white/45">{scopedMessage || item.message || "No verified price observation is available yet."}</p>}
-                  {scope === "country" && item.countrywideRecords?.length > 1 && <p className="mt-2 text-[10px] text-apmGreen/70">Showing latest market sample · {item.countrywideRecords.length} records available</p>}
+                  {scope === "country" && scopedRecords?.length > 1 && (
+                    <div className="mt-3 space-y-2 border-t border-white/10 pt-2">
+                      {scopedRecords.slice(1).map((market,index) => (
+                        <div key={`${market.market}-${market.date}-${index}`} className="flex items-start justify-between gap-2 text-[10px]">
+                          <span className="min-w-0 text-white/50">{market.market} · {market.date}</span>
+                          <span className="shrink-0 font-semibold text-apmGold">{formatPrice(market)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {scope === "country" && scopedRecords?.length > 0 && <p className="mt-2 text-[10px] text-apmGreen/70">Showing the latest {scopedRecords.length} countrywide market observations</p>}
                 </article>
               );
             })}
