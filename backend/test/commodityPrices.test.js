@@ -53,7 +53,7 @@ test("regional adapter keeps countrywide markets separate from explicit state ma
     throw new Error("Unexpected FPMA endpoint");
   };
 
-  const result = await getRegionalCommodityPrices({country:"Nigeria",state:"Gombe",currencyCode:"NGN",fetchImpl});
+  const result = await getRegionalCommodityPrices({country:"Nigeria",state:"Gombe State",currencyCode:"NGN",fetchImpl});
   const rice = result.commodities.find(item=>item.id==="rice");
   assert.equal(rice.countrywideRecords.length,3);
   assert.deepEqual(rice.records.map(item=>item.market),["Gombe Main Market"]);
