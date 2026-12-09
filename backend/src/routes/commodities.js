@@ -11,7 +11,8 @@ router.get("/regional", requireAuth, async (req, res) => {
   if (!country) return res.status(400).json({ message:"Set your country in your APM profile to view regional commodity prices." });
   const key = [country,state,currencyCode].join("|").toLowerCase();
   const cached = cache.get(key);
-  if (cached && cached.expiresAt > Date.now()) {
+  const forceRefresh = req.query.refresh === "1";
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) {
     return res.json({ ...await convertRegionalPricesToCurrency(cached.value,currencyCode), cached:true });
   }
   try {
@@ -26,10 +27,11 @@ router.get("/regional", requireAuth, async (req, res) => {
 });
 
 
-router.get("/global", async (_req,res) => {
+router.get("/global", async (req,res) => {
   const key = "global-benchmarks-usd";
   const cached = cache.get(key);
-  if (cached && cached.expiresAt > Date.now()) return res.json({ ...cached.value,cached:true });
+  const forceRefresh = req.query.refresh === "1";
+  if (!forceRefresh && cached && cached.expiresAt > Date.now()) return res.json({ ...cached.value,cached:true });
   try {
     const data = await getGlobalCommodityPrices();
     cache.set(key,{value:data,expiresAt:Date.now()+60*60*1000});
