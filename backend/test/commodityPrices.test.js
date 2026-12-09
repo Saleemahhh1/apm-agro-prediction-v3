@@ -152,3 +152,102 @@ test("FX conversion rejects malformed target currency without making an upstream
   assert.equal(result.fxStatus,"target_currency_unavailable");
   assert.equal(result.displayCurrency,null);
 });
+
+
+test("regional adapter follows every FPMA catalogue and price page", async () => {
+  const calls = [];
+  const fetchImpl = async url => {
+    const parsed = new URL(url);
+    calls.push(parsed.toString());
+    if (parsed.pathname.endsWith("/FpmaSerieDomestic/")) {
+      const page2 = new URL(parsed);
+      page2.searchParams.set("page","2");
+      if (parsed.searchParams.get("page") === "2") {
+        return {ok:true,json:async()=>({count:2,next:null,results:[
+          {uuid:"rice-page-2",iso3_country_code:"NGA",commodity:"Rice",price_type:"RETAIL",market:"Gombe Market",admin_unit1:"Gombe",currency:"NGN",measure_unit_label:"kg",periodicity:[{period:"weekly"}]}
+        ]})};
+      }
+      return {ok:true,json:async()=>({count:2,next:page2.toString(),results:[
+        {uuid:"rice-page-1",iso3_country_code:"NGA",commodity:"Rice",price_type:"RETAIL",market:"Bajoga Market",admin_unit1:"Gombe",currency:"NGN",measure_unit_label:"kg",periodicity:[{period:"weekly"}]}
+      ]})};
+    }
+    if (parsed.pathname.endsWith("/FpmaSeriePrice/")) {
+      const page2 = new URL(parsed);
+      page2.searchParams.set("page","2");
+      if (parsed.searchParams.get("page") === "2") {
+        return {ok:true,json:async()=>({count:2,next:null,results:[
+          {uuid:"rice-page-2",datapoints:[{id:22,date:"2026-11-02",price_value:1500,periodicity:"weekly"}]}
+        ]})};
+      }
+      return {ok:true,json:async()=>({count:2,next:page2.toString(),results:[
+        {uuid:"rice-page-1",datapoints:[{id:11,date:"2026-11-01",price_value:1400,periodicity:"weekly"}]}
+      ]})};
+    }
+    throw new Error("Unexpected FPMA endpoint: "+parsed.pathname);
+  };
+
+  const result = await getRegionalCommodityPrices({country:"Nigeria",state:"Gombe",currencyCode:"NGN",fetchImpl});
+  const rice = result.commodities.find(item=>item.id==="rice");
+  assert.equal(rice.records.length,2);
+  assert.deepEqual(rice.records.map(item=>item.market).sort(),["Bajoga Market","Gombe Market"]);
+  assert.equal(rice.records.some(item=>item.price===1400),true);
+  assert.equal(rice.records.some(item=>item.price===1500),true);
+  assert.equal(calls.filter(url=>url.includes("FpmaSerieDomestic")).length,2);
+  assert.equal(calls.filter(url=>url.includes("FpmaSeriePrice")).length,2);
+});
+
+test("global adapter follows every FPMA international catalogue and price page", async () => {
+  const calls = [];
+  const fetchImpl = async url => {
+    const parsed = new URL(url);
+    calls.push(parsed.toString());
+    if (parsed.pathname.endsWith("/FpmaSerieInternational/")) {
+      const page2 = new URL(parsed);
+      page2.searchParams.set("page","2");
+      if (parsed.searchParams.get("page") === "2") {
+        return {ok:true,json:async()=>({count:2,next:null,results:[
+          {uuid:"global-maize-page-2",commodity:"Maize",currency:"USD",market:"Argentina Export",measure_unit_label:"tonne",periodicity:[{period:"monthly"}]}
+        ]})};
+      }
+      return {ok:true,json:async()=>({count:2,next:page2.toString(),results:[
+        {uuid:"global-rice-page-1",commodity:"Rice",currency:"USD",market:"Thailand Export",measure_unit_label:"tonne",periodicity:[{period:"monthly"}]}
+      ]})};
+    }
+    if (parsed.pathname.endsWith("/FpmaSeriePrice/")) {
+      const page2 = new URL(parsed);
+      page2.searchParams.set("page","2");
+      if (parsed.searchParams.get("page") === "2") {
+        return {ok:true,json:async()=>({count:2,next:null,results:[
+          {uuid:"global-maize-page-2",datapoints:[{id:32,date:"2026-11-02",price_value:210,price_value_dollar:210,periodicity:"monthly"}]}
+        ]})};
+      }
+      return {ok:true,json:async()=>({count:2,next:page2.toString(),results:[
+        {uuid:"global-rice-page-1",datapoints:[{id:31,date:"2026-11-01",price_value:500,price_value_dollar:500,periodicity:"monthly"}]}
+      ]})};
+    }
+    throw new Error("Unexpected FPMA endpoint: "+parsed.pathname);
+  };
+
+  const result = await getGlobalCommodityPrices({fetchImpl});
+  assert.equal(result.commodities.find(item=>item.id==="rice").records[0].priceUSD,500);
+  assert.equal(result.commodities.find(item=>item.id==="maize").records[0].priceUSD,210);
+  assert.equal(calls.filter(url=>url.includes("FpmaSerieInternational")).length,2);
+  assert.equal(calls.filter(url=>url.includes("FpmaSeriePrice")).length,2);
+});
+
+test("FPMA pagination rejects next-page URLs outside the official API", async () => {
+  let calls = 0;
+  const fetchImpl = async url => {
+    calls += 1;
+    const parsed = new URL(url);
+    if (parsed.pathname.endsWith("/FpmaSerieDomestic/")) {
+      return {ok:true,json:async()=>({results:[],next:"https://example.com/steal-data"})};
+    }
+    throw new Error("Unexpected request");
+  };
+  await assert.rejects(
+    getRegionalCommodityPrices({country:"Nigeria",fetchImpl}),
+    /outside the official API/
+  );
+  assert.equal(calls,1);
+});
