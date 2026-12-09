@@ -123,14 +123,15 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
 
     // Countrywide scope shows real markets catalogued in the country, not a
     // fabricated national average. State scope requires explicit admin metadata.
-    const countryMatches = matches.slice(0, 12);
+    // Keep every matching series eligible for countrywide selection. Limiting
+    // the catalogue before checking observation dates can hide newer markets.
+    const countryMatches = matches.filter(series => series.uuid);
     const normalizedState = normalizeAdministrativeUnit(state);
-    const stateMatches = normalizedState ? matches.filter(series =>
+    const stateMatches = normalizedState ? countryMatches.filter(series =>
       [series.admin_unit1,series.admin_unit]
         .some(value => normalizeAdministrativeUnit(value) === normalizedState)
-    ).slice(0, 12) : [];
+    ) : [];
     const selectedSeries = [...new Map([...countryMatches,...stateMatches]
-      .filter(series => series.uuid)
       .map(series => [series.uuid,series])).values()];
 
     if (!selectedSeries.length) {
@@ -191,8 +192,18 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
       const { seriesUuid, ...publicRecord } = record;
       return publicRecord;
     };
-    const countrywideRecords = countryMatches.map(series => stripInternalId(recordByUuid.get(series.uuid))).filter(Boolean).slice(0,5);
-    const stateRecords = stateMatches.map(series => stripInternalId(recordByUuid.get(series.uuid))).filter(Boolean).slice(0,5);
+    const countrySeriesUuids = new Set(countryMatches.map(series => series.uuid));
+    const stateSeriesUuids = new Set(stateMatches.map(series => series.uuid));
+    // Select the newest observations across the full matching catalogue,
+    // rather than the first five catalogue entries.
+    const countrywideRecords = records
+      .filter(record => countrySeriesUuids.has(record.seriesUuid))
+      .slice(0,5)
+      .map(stripInternalId);
+    const stateRecords = records
+      .filter(record => stateSeriesUuids.has(record.seriesUuid))
+      .slice(0,5)
+      .map(stripInternalId);
     const stateSelected = Boolean(normalizedState);
     commodities.push({
       id:commodity.id,label:commodity.label,
