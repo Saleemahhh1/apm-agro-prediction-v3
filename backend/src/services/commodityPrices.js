@@ -282,6 +282,26 @@ export async function convertRegionalPricesToCurrency(data, targetCurrency, { fe
   return { ...data, commodities, displayCurrency:target, fxStatus, fxProvider:"ExchangeRate-API Open Access (daily reference rates)", fxDates:[...rateDates] };
 }
 
+function positiveNumber(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : null;
+}
+
+function getGlobalUsdPrice(point, currency) {
+  const dollarPrice = positiveNumber(point.price_value_dollar);
+  const sourcePrice = currency.toUpperCase() === "USD" ? positiveNumber(point.price_value) : null;
+  const basePrice = dollarPrice ?? sourcePrice;
+  if (basePrice === null) return null;
+
+  // FAO defines conversion_factor as the multiplier to convert the series'
+  // measure unit to kilograms. Without a valid factor, retain the source unit.
+  const factor = positiveNumber(point.conversion_factor);
+  return {
+    priceUSD:factor ? Number((basePrice * factor).toFixed(8)) : basePrice,
+    unitBasis:factor ? "kg" : "source"
+  };
+}
+
 export async function getGlobalCommodityPrices({ fetchImpl = fetch } = {}) {
   const allSeries = await fetchAllPages(`${FPMA_BASE}/FpmaSerieInternational/?page_size=500`, fetchImpl);
   const commodities = [];
@@ -291,18 +311,20 @@ export async function getGlobalCommodityPrices({ fetchImpl = fetch } = {}) {
       commodities.push({ id:commodity.id,label:commodity.label,status:"source_unavailable",records:[],message:"Fertilizer benchmarks require a separate verified global fertilizer dataset; no price is estimated here." });
       continue;
     }
-    const matches = allSeries
-      .filter(series => commodity.match.test(asText(series.commodity)))
-      .slice(0,12);
+
+    // The international endpoint is the FAO export-price catalogue. Consider
+    // every matching UUID; never select an arbitrary prefix of catalogue order.
+    const matches = allSeries.filter(series =>
+      series.uuid && commodity.match.test(asText(series.commodity))
+    );
     if (!matches.length) {
-      commodities.push({ id:commodity.id,label:commodity.label,status:"no_data",records:[],message:"No international benchmark series is currently published for this commodity." });
+      commodities.push({ id:commodity.id,label:commodity.label,status:"no_data",records:[],message:"No international export-price series is currently published for this commodity." });
       continue;
     }
 
     const byPeriod = new Map();
     for (const series of matches) {
       const period = choosePeriod(series);
-      if (!series.uuid) continue;
       if (!byPeriod.has(period)) byPeriod.set(period,[]);
       byPeriod.get(period).push(series);
     }
@@ -315,42 +337,50 @@ export async function getGlobalCommodityPrices({ fetchImpl = fetch } = {}) {
       return fetchAllPages(`${FPMA_BASE}/FpmaSeriePrice/?${params}`, fetchImpl);
     }));
     const datapoints = mergePriceObservations(priceResults.flat());
+
     const records = matches.map(series => {
-      const points = asArray(datapoints.get(series.uuid));
+      const points = asArray(datapoints.get(series.uuid))
+        .filter(point => point.date)
+        .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
       const currency = asText(series.currency) || asText(series.currency_code);
-      const point = points
-        .filter(item => item.date && (
-          (Number.isFinite(Number(item.price_value_dollar)) && Number(item.price_value_dollar)>0) ||
-          (currency.toUpperCase()==="USD" && Number.isFinite(Number(item.price_value)) && Number(item.price_value)>0)
-        ))
-        .sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
-      if (!point) return null;
-      const price = Number.isFinite(Number(point.price_value_dollar)) && Number(point.price_value_dollar)>0
-        ? Number(point.price_value_dollar) : Number(point.price_value);
+      const latest = points.find(point => getGlobalUsdPrice(point,currency));
+      if (!latest) return null;
+
+      const latestUsd = getGlobalUsdPrice(latest,currency);
+      const sourceUnit = asText(series.measure_unit_label) || asText(series.measure_unit) || "unit not specified";
+      const unit = latestUsd.unitBasis === "kg" ? "kg" : sourceUnit;
+      const history = points
+        .map(point => ({point,usd:getGlobalUsdPrice(point,currency)}))
+        .filter(item => item.usd && item.usd.unitBasis === latestUsd.unitBasis)
+        .sort((a,b)=>String(a.point.date).localeCompare(String(b.point.date)))
+        .slice(-12)
+        .map(item => ({date:item.point.date,priceUSD:item.usd.priceUSD}));
+
       return {
-        market:asText(series.market) || asText(series.market_name) || "International export benchmark",
-        priceUSD:price,
-        history:points
-          .filter(item => item.date && (
-            (Number.isFinite(Number(item.price_value_dollar)) && Number(item.price_value_dollar) > 0) ||
-            (currency.toUpperCase() === "USD" && Number.isFinite(Number(item.price_value)) && Number(item.price_value) > 0)
-          ))
-          .sort((a,b) => String(a.date).localeCompare(String(b.date)))
-          .slice(-12)
-          .map(item => ({
-            date:item.date,
-            priceUSD:Number.isFinite(Number(item.price_value_dollar)) && Number(item.price_value_dollar) > 0
-              ? Number(item.price_value_dollar) : Number(item.price_value)
-          })),
+        country:asText(series.country_name) || asText(series.country) || asText(series.iso3_country_code) || "Country not specified",
+        countryCode:asText(series.iso3_country_code) || null,
+        market:asText(series.market) || asText(series.market_name) || "International export market",
+        priceUSD:latestUsd.priceUSD,
+        history,
         currency:"USD",
         originalCurrency:currency || "Not specified",
-        unit:asText(series.measure_unit_label) || asText(series.measure_unit) || "unit not specified",
-        date:point.date,
-        periodicity:point.periodicity || choosePeriod(series),
-        source:asText(series.source) || "FAO GIEWS FPMA"
+        unit,
+        unitNormalized:latestUsd.unitBasis === "kg",
+        date:latest.date,
+        periodicity:latest.periodicity || choosePeriod(series),
+        source:asText(series.source) || asText(series.source_name) || "FAO GIEWS FPMA"
       };
-    }).filter(Boolean).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,4);
-    commodities.push({id:commodity.id,label:commodity.label,status:records.length?"available":"no_data",records,message:records.length?null:"No USD-convertible international observation is currently available."});
+    }).filter(Boolean)
+      .sort((a,b)=>String(b.date).localeCompare(String(a.date)) || a.country.localeCompare(b.country) || a.market.localeCompare(b.market))
+      .slice(0,5);
+
+    commodities.push({
+      id:commodity.id,
+      label:commodity.label,
+      status:records.length?"available":"no_data",
+      records,
+      message:records.length?null:"No USD-convertible international export-price observation is currently available."
+    });
   }
 
   const dates = commodities.flatMap(item=>item.records.map(record=>record.date)).sort();
