@@ -296,3 +296,43 @@ test("FPMA pagination rejects next-page URLs outside the official API", async ()
   );
   assert.equal(calls,1);
 });
+
+
+test("countrywide markets select the five newest observations across the full commodity catalogue", async () => {
+  const series = Array.from({length:15},(_,index)=>({
+    uuid:`rice-market-${index+1}`,
+    iso3_country_code:"NGA",
+    commodity:"Rice",
+    price_type:"RETAIL",
+    market:`Market ${String(index+1).padStart(2,"0")}`,
+    currency:"NGN",
+    measure_unit_label:"kg",
+    periodicity:[{period:"monthly"}]
+  }));
+  const dates = [
+    ...Array.from({length:12},(_,index)=>`2026-11-${String(index+1).padStart(2,"0")}`),
+    "2026-12-10","2026-12-11","2026-12-12"
+  ];
+  const fetchImpl = async url => {
+    const parsed = new URL(url);
+    if(parsed.pathname.endsWith("/FpmaSerieDomestic/")) {
+      return {ok:true,json:async()=>({results:series})};
+    }
+    if(parsed.pathname.endsWith("/FpmaSeriePrice/")) {
+      const uuids = parsed.searchParams.get("uuid__in").split(",");
+      return {ok:true,json:async()=>({results:uuids.map(uuid=>{
+        const index = Number(uuid.split("-").at(-1))-1;
+        return {uuid,datapoints:[{date:dates[index],price_value:1000+index,periodicity:"monthly"}]};
+      })})};
+    }
+    throw new Error("Unexpected FPMA endpoint");
+  };
+
+  const result = await getRegionalCommodityPrices({country:"Nigeria",fetchImpl});
+  const rice = result.commodities.find(item=>item.id==="rice");
+  assert.equal(rice.countrywideRecords.length,5);
+  assert.deepEqual(rice.countrywideRecords.map(item=>item.date),[
+    "2026-12-12","2026-12-11","2026-12-10","2026-11-12","2026-11-11"
+  ]);
+  assert.deepEqual(rice.records.map(item=>item.market),rice.countrywideRecords.map(item=>item.market));
+});
