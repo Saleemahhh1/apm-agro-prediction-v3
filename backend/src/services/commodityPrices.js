@@ -175,8 +175,13 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
     }).filter(Boolean).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 
     const recordByUuid = new Map(records.map(record => [record.seriesUuid,record]));
-    const countrywideRecords = countryMatches.map(series => recordByUuid.get(series.uuid)).filter(Boolean).slice(0,5);
-    const stateRecords = stateMatches.map(series => recordByUuid.get(series.uuid)).filter(Boolean).slice(0,5);
+    const stripInternalId = record => {
+      if (!record) return null;
+      const { seriesUuid, ...publicRecord } = record;
+      return publicRecord;
+    };
+    const countrywideRecords = countryMatches.map(series => stripInternalId(recordByUuid.get(series.uuid))).filter(Boolean).slice(0,5);
+    const stateRecords = stateMatches.map(series => stripInternalId(recordByUuid.get(series.uuid))).filter(Boolean).slice(0,5);
     const stateSelected = Boolean(normalizedState);
     commodities.push({
       id:commodity.id,label:commodity.label,
