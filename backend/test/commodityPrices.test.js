@@ -336,3 +336,34 @@ test("countrywide markets select the five newest observations across the full co
   ]);
   assert.deepEqual(rice.records.map(item=>item.market),rice.countrywideRecords.map(item=>item.market));
 });
+
+
+test("state matching reads explicit administrative units from FPMA price datapoints", async () => {
+  const series = [
+    {uuid:"rice-datapoint-gombe",iso3_country_code:"NGA",commodity:"Rice",price_type:"RETAIL",market:"Gombe Main Market",currency:"NGN",measure_unit_label:"kg",periodicity:[{period:"monthly"}]},
+    {uuid:"rice-datapoint-kaduna",iso3_country_code:"NGA",commodity:"Rice",price_type:"RETAIL",market:"Gombe Rice Market",currency:"NGN",measure_unit_label:"kg",periodicity:[{period:"monthly"}]}
+  ];
+  const fetchImpl = async url => {
+    const parsed = new URL(url);
+    if(parsed.pathname.endsWith("/FpmaSerieDomestic/")) return {ok:true,json:async()=>({results:series})};
+    if(parsed.pathname.endsWith("/FpmaSeriePrice/")) {
+      const uuids = parsed.searchParams.get("uuid__in").split(",");
+      return {ok:true,json:async()=>({results:uuids.map(uuid=>({
+        uuid,
+        datapoints:[{
+          date:"2026-12-01",
+          price_value:uuid.endsWith("gombe")?1500:1400,
+          admin_unit1:uuid.endsWith("gombe")?"Gombe":"Kaduna",
+          periodicity:"monthly"
+        }]
+      }))})};
+    }
+    throw new Error("Unexpected FPMA endpoint");
+  };
+
+  const result = await getRegionalCommodityPrices({country:"Nigeria",state:"Gombe State",fetchImpl});
+  const rice = result.commodities.find(item=>item.id==="rice");
+  assert.deepEqual(rice.records.map(item=>item.market),["Gombe Main Market"]);
+  assert.equal(rice.records[0].administrativeArea,"Gombe");
+  assert.equal(rice.countrywideRecords.length,2);
+});
