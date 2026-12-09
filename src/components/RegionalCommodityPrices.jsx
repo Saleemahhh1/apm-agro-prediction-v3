@@ -23,6 +23,7 @@ export default function RegionalCommodityPrices({ profile }) {
   const [data,setData] = useState(null);
   const [loading,setLoading] = useState(false);
   const [error,setError] = useState("");
+  const [scope,setScope] = useState("state");
 
   const load = useCallback(async ({ refresh = false } = {}) => {
     if (!profile?.country) return;
@@ -42,9 +43,13 @@ export default function RegionalCommodityPrices({ profile }) {
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.2em] text-apmGreen">REGIONAL MARKET INTELLIGENCE</p>
           <h2 className="mt-1 text-lg font-bold text-white">Current Commodity Prices</h2>
-          <p className="mt-1 text-xs text-white/50">{profile?.state ? `${profile.state}, ${profile.country}` : profile?.country || "Your region"} · Converted to your profile currency when a verified FX quote is available; original source prices remain identifiable</p>
+          <p className="mt-1 text-xs text-white/50">{profile?.state ? `${profile.state}, ${profile.country}` : profile?.country || "Your region"} · Verified FAO market observations, with countrywide and state scopes kept separate.</p>
         </div>
         <button type="button" onClick={() => load({ refresh:true })} disabled={loading || !profile?.country} className="rounded-lg border border-apmGreen/30 px-3 py-2 text-xs font-semibold text-apmGreen transition hover:bg-apmGreen/10 disabled:opacity-50">{loading ? "Updating…" : "Refresh prices"}</button>
+      </div>
+      <div className="mt-4 inline-flex rounded-lg border border-white/10 bg-black/20 p-1" role="group" aria-label="Regional price coverage">
+        <button type="button" onClick={() => setScope("state")} aria-pressed={scope === "state"} className={`rounded-md px-3 py-2 text-xs font-semibold transition ${scope === "state" ? "bg-apmGreen/15 text-apmGreen" : "text-white/50 hover:text-white"}`}>State prices</button>
+        <button type="button" onClick={() => setScope("country")} aria-pressed={scope === "country"} className={`rounded-md px-3 py-2 text-xs font-semibold transition ${scope === "country" ? "bg-apmGreen/15 text-apmGreen" : "text-white/50 hover:text-white"}`}>Countrywide markets</button>
       </div>
 
       {loading && !data ? <p className="mt-5 text-sm text-white/50">Loading verified market observations…</p> : null}
@@ -55,8 +60,10 @@ export default function RegionalCommodityPrices({ profile }) {
         <>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {data.commodities?.map(item => {
-              const record = item.records?.[0];
+              const scopedRecords = scope === "country" ? item.countrywideRecords : item.records;
+              const record = scopedRecords?.[0];
               const stale = record && isOld(record.date);
+              const scopedMessage = scope === "country" ? item.countrywideMessage : item.stateMessage;
               return (
                 <article key={item.id} className="rounded-xl border border-white/10 bg-black/20 p-3.5">
                   <div className="flex items-center justify-between gap-2">
@@ -75,7 +82,8 @@ export default function RegionalCommodityPrices({ profile }) {
                         <p>{record.priceType} · {record.date}</p>
                       </div>
                     </>
-                  ) : <p className="mt-3 min-h-16 text-[11px] leading-5 text-white/45">{item.message || "No verified price observation is available yet."}</p>}
+                  ) : <p className="mt-3 min-h-16 text-[11px] leading-5 text-white/45">{scopedMessage || item.message || "No verified price observation is available yet."}</p>}
+                  {scope === "country" && item.countrywideRecords?.length > 1 && <p className="mt-2 text-[10px] text-apmGreen/70">Showing latest market sample · {item.countrywideRecords.length} records available</p>}
                 </article>
               );
             })}
@@ -86,7 +94,7 @@ export default function RegionalCommodityPrices({ profile }) {
             <a href={data.sourceUrl} target="_blank" rel="noreferrer" className="text-apmGreen hover:underline">View source data ↗</a>
             <span>Latest observation: {data.updatedAt || "Not available"} · {data.cached ? "Cached" : "Retrieved now"}</span>
           </div>
-          <p className="mt-2 text-[10px] leading-4 text-white/35">These are the latest published market observations, not guaranteed live quotes. Prices may be weekly or monthly and can differ by market, grade and unit. Currency conversion uses daily reference exchange rates, not live trading quotes. Original market prices and source currency are retained. Fertilizer is shown as unavailable until a verified local source is connected.</p>
+          <p className="mt-2 text-[10px] leading-4 text-white/35">These are the latest published market observations, not guaranteed live quotes. Countrywide view lists markets catalogued for the selected country; it is not an estimated national average. State view includes only series explicitly tagged with the selected administrative unit, so another state's price is never substituted. Prices may be weekly or monthly and can differ by market, grade and unit. Currency conversion uses daily reference exchange rates, not live trading quotes. Fertilizer remains unavailable until a verified local source is connected.</p>
         </>
       )}
     </section>
