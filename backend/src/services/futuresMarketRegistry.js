@@ -10,6 +10,27 @@ const HASH = /^[a-f0-9]{64}$/;
 const TX_HASH = /^0x[a-fA-F0-9]{64}$/;
 const VERSION = /^[a-zA-Z0-9._-]{1,64}$/;
 
+const FROZEN_FIELDS = [
+  "chainId", "factoryAddress", "marketAddress", "product", "exchange",
+  "exchangeTimezone", "provider", "providerContractId", "contractMonth",
+  "targetTradeDate", "officialLastTradeDate", "settlementMethod",
+  "settlementCurrency", "settlementUnit", "bettingCutoffAt", "onchainDeadline",
+  "creatorAddress", "tokenAddress", "feeBps", "creationTransactionHash",
+  "sourceEvidenceHash", "sourceEvidenceUrl", "sourceRetrievedAt",
+  "calendarEvidenceHash", "calendarEvidenceUrl", "calendarRetrievedAt",
+  "calendarVersion", "contractMasterVersion", "policyVersion", "mappingVersion"
+];
+function sameFrozenIdentity(existing, record) {
+  return FROZEN_FIELDS.every(field => {
+    const left = existing?.[field];
+    const right = record[field];
+    if (left instanceof Date || right instanceof Date) {
+      return new Date(left).getTime() === new Date(right).getTime();
+    }
+    return left === right;
+  });
+}
+
 function address(value, field) {
   try { return getAddress(value).toLowerCase(); }
   catch { throw new TypeError(`${field} must be a valid EVM address.`); }
@@ -191,12 +212,7 @@ export async function registerExistingFuturesMarket({
     marketAddress: record.marketAddress
   });
   if (existing) {
-    const same = existing.sourceEvidenceHash === record.sourceEvidenceHash &&
-      existing.calendarEvidenceHash === record.calendarEvidenceHash &&
-      existing.providerContractId === record.providerContractId &&
-      existing.contractMonth === record.contractMonth &&
-      existing.onchainDeadline === record.onchainDeadline;
-    if (!same) throw new Error("REGISTRY_IDENTITY_CONFLICT");
+    if (!sameFrozenIdentity(existing, record)) throw new Error("REGISTRY_IDENTITY_CONFLICT");
     return { created: false, status: "REGISTERED_DORMANT", registry: existing };
   }
 
@@ -235,12 +251,7 @@ export async function registerExistingFuturesMarket({
       marketAddress: record.marketAddress
     });
     if (!raced) throw error;
-    const same = raced.sourceEvidenceHash === record.sourceEvidenceHash &&
-      raced.calendarEvidenceHash === record.calendarEvidenceHash &&
-      raced.providerContractId === record.providerContractId &&
-      raced.contractMonth === record.contractMonth &&
-      raced.onchainDeadline === record.onchainDeadline;
-    if (!same) throw new Error("REGISTRY_IDENTITY_CONFLICT");
+    if (!sameFrozenIdentity(raced, record)) throw new Error("REGISTRY_IDENTITY_CONFLICT");
     return { created: false, status: "REGISTERED_DORMANT", registry: raced };
   }
 }
