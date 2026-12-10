@@ -8,6 +8,7 @@ export const TRADED_COMMODITY_MARKETS = Object.freeze([
     id: "gold",
     label: "Gold",
     instrument: "XAU/USD",
+    exchangeProduct: "Gold Futures",
     exchange: "COMEX",
     exchangeTimeZone: "America/Chicago"
   }),
@@ -15,6 +16,7 @@ export const TRADED_COMMODITY_MARKETS = Object.freeze([
     id: "silver",
     label: "Silver",
     instrument: "XAG/USD",
+    exchangeProduct: "Silver Futures",
     exchange: "COMEX",
     exchangeTimeZone: "America/Chicago"
   }),
@@ -22,6 +24,7 @@ export const TRADED_COMMODITY_MARKETS = Object.freeze([
     id: "brent",
     label: "Brent Crude Oil",
     instrument: "Brent Crude Oil Futures",
+    exchangeProduct: "Brent Crude Futures",
     exchange: "ICE Futures Europe",
     exchangeTimeZone: "Europe/London"
   }),
@@ -29,6 +32,7 @@ export const TRADED_COMMODITY_MARKETS = Object.freeze([
     id: "wti",
     label: "WTI Crude Oil",
     instrument: "WTI Crude Oil Futures",
+    exchangeProduct: "WTI Crude Oil Futures",
     exchange: "NYMEX",
     exchangeTimeZone: "America/Chicago"
   })
