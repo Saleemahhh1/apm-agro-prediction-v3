@@ -18,7 +18,8 @@ const action = {
   status: "SUBMITTED",
   chainId: 97,
   factoryAddress: factory,
-  marketAddress: market
+  marketAddress: market,
+  transactionHash: txHash
 };
 const receipt = {
   status: 1,
@@ -56,6 +57,7 @@ test("waits for configured confirmation depth", () => {
 test("rejects failed receipts, wrong factory, non-canonical blocks and missing pause state", () => {
   assert.equal(verifyPauseReceiptEvidence({ ...base, receipt: { ...receipt, status: 0 } }).reason, "transaction_not_successful");
   assert.equal(verifyPauseReceiptEvidence({ ...base, receipt: { ...receipt, to: market } }).reason, "transaction_factory_mismatch");
+  assert.equal(verifyPauseReceiptEvidence({ ...base, receipt: { ...receipt, hash: "0x" + "d".repeat(64) } }).reason, "transaction_hash_mismatch");
   assert.equal(verifyPauseReceiptEvidence({ ...base, canonicalBlock: { hash: "0x" + "c".repeat(64) } }).reason, "receipt_block_not_canonical");
   assert.equal(verifyPauseReceiptEvidence({ ...base, tradingPaused: false }).reason, "market_state_not_verified");
 });
