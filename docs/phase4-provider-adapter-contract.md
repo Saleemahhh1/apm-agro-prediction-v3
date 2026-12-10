@@ -45,13 +45,16 @@ A root code (for example `GC`, `SI`, `BRN`, or `CL`) is not sufficient evidence 
 
 - Exchange and exact exchange product name.
 - Provider's exact symbol format and returned contract identifier.
-- Contract month/expiry and last-trade rules.
-- Active/nearby contract selection rule and rollover date/time.
+- Exact contract month/expiry and last-trade rules, frozen on the market record.
+- The reviewed eligible-month selection rule and expiry cut-off (still to be approved).
+- Explicit confirmation that no automatic rollover or silent contract substitution is permitted for an existing market.
 - Treatment of expiry, holidays, missing volume/open interest, and provider symbol changes.
 - Currency, quote unit, tick size, and any price scaling.
 - Mapping owner, review date, source documentation, and mapping version.
 
-Never silently roll a market from one contract to another. A missing or ambiguous active contract makes that instrument unavailable until the mapping is reviewed.
+**Owner-approved market binding rule (2026-12-10): Fixed Contract Month — No Automatic Rollover.** At market creation, bind the market to one exact listed contract month and persist that immutable contract identity with the market. Never silently roll, substitute, or migrate an existing market to a nearby/later month. The exact month must come from a reviewed server-side contract master; never infer it from a root code or accept a client-supplied provider symbol.
+
+The exact eligible-month selection algorithm and expiry cut-off are still pending product approval. If the bound contract is missing, ambiguous, expired contrary to policy, or cannot be verified, mark the market unavailable and fail closed. Do not substitute another contract. The separately approved unavailable-reference/refund policy must govern the eventual user outcome.
 
 ## Canonical calendar envelope
 
