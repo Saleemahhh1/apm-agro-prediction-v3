@@ -76,14 +76,19 @@ test("rejects unsupported instruments", () => {
 });
 
 test("rejects Saturday and Sunday Nigeria-local prediction windows", () => {
-  const saturday = Date.parse("2026-12-12T12:00:00.000Z");
-  const saturdayCalendar = {
-    ...base,
-    fetchedAt: new Date(saturday - 30_000).toISOString(),
-    sessionOpenAt: new Date(saturday - 60_000).toISOString(),
-    sessionCloseAt: new Date(saturday + 60_000).toISOString()
-  };
-  assert.equal(validateCommodityMarketSession({
-    instrumentId: "gold", calendar: saturdayCalendar, now: saturday
-  }).reason, "nigeria_weekend_restriction");
+  for (const weekendDate of [
+    "2026-12-12T12:00:00.000Z", // Saturday
+    "2026-12-13T12:00:00.000Z"  // Sunday
+  ]) {
+    const weekend = Date.parse(weekendDate);
+    const weekendCalendar = {
+      ...base,
+      fetchedAt: new Date(weekend - 30_000).toISOString(),
+      sessionOpenAt: new Date(weekend - 60_000).toISOString(),
+      sessionCloseAt: new Date(weekend + 60_000).toISOString()
+    };
+    assert.equal(validateCommodityMarketSession({
+      instrumentId: "gold", calendar: weekendCalendar, now: weekend
+    }).reason, "nigeria_weekend_restriction", weekendDate);
+  }
 });
