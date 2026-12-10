@@ -31,6 +31,7 @@ const base = () => {
     onchainDeadline: deadline,
     creatorAddress: addr(3),
     tokenAddress: addr(4),
+    treasuryAddress: addr(5),
     feeBps: 200,
     creationTransactionHash: `0x${"a".repeat(64)}`,
     sourceEvidenceHash: "b".repeat(64),
@@ -80,7 +81,7 @@ test("registers only when the read-only on-chain identity exactly matches", asyn
       return {
         chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
         isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
-        tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
+        tokenAddress: input.tokenAddress, treasuryAddress: input.treasuryAddress, factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
         resolved: false, creationTransactionHash: input.creationTransactionHash,
         ...chainMetadata()
       };
@@ -119,6 +120,7 @@ test("blocks creator, token, fee, deadline and resolved-state mismatches", async
   for (const [field, value, expected] of [
     ["creatorAddress", addr(9), "CREATOR_MISMATCH"],
     ["tokenAddress", addr(9), "TOKEN_MISMATCH"],
+    ["treasuryAddress", addr(9), "TREASURY_MISMATCH"],
     ["feeBps", 300, "FEE_MISMATCH"],
     ["deadline", input.onchainDeadline + 1, "DEADLINE_MISMATCH"],
     ["resolved", true, "MARKET_NOT_UNRESOLVED"]
@@ -158,7 +160,7 @@ test("treats an exact duplicate registration as idempotent", async () => {
   const identity = {
     chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
-    tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress,
+    tokenAddress: input.tokenAddress, treasuryAddress: input.treasuryAddress, factoryTokenAddress: input.tokenAddress,
     deadline: input.onchainDeadline, feeBps: input.feeBps,
     resolved: false, creationTransactionHash: input.creationTransactionHash,
     ...chainMetadata()
