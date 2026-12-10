@@ -72,7 +72,7 @@ export function validateFuturesRegistryInput(input = {}) {
   if (!Number.isSafeInteger(input.onchainDeadline) || input.onchainDeadline <= 0) {
     throw new TypeError("onchainDeadline must be a positive Unix timestamp in seconds.");
   }
-  if (Math.floor(cutoff.getTime() / 1000) !== input.onchainDeadline) {
+  if (cutoff.getTime() % 1000 !== 0 || cutoff.getTime() / 1000 !== input.onchainDeadline) {
     throw new TypeError("Immutable on-chain deadline must exactly equal the verified betting cutoff.");
   }
   if (!HASH.test(input.sourceEvidenceHash || "")) throw new TypeError("sourceEvidenceHash must be SHA-256 hex.");
@@ -130,7 +130,6 @@ export async function registerExistingFuturesMarket({
   input,
   chainReader,
   registryRepository,
-  evidenceRepository,
   expectedChainId,
   expectedTokenAddress
 } = {}) {
@@ -138,11 +137,8 @@ export async function registerExistingFuturesMarket({
     throw new TypeError("A read-only chainReader is required.");
   }
   if (!registryRepository || typeof registryRepository.findByIdentity !== "function" ||
-      typeof registryRepository.create !== "function") {
+      typeof registryRepository.createWithEvidence !== "function") {
     throw new TypeError("A registry repository is required.");
-  }
-  if (!evidenceRepository || typeof evidenceRepository.append !== "function") {
-    throw new TypeError("An append-only evidence repository is required.");
   }
   if (!Number.isSafeInteger(expectedChainId) || expectedChainId <= 0) {
     throw new TypeError("expectedChainId must be a positive safe integer.");
@@ -189,9 +185,7 @@ export async function registerExistingFuturesMarket({
     return { created: false, status: "REGISTERED_DORMANT", registry: existing };
   }
 
-  const registry = await registryRepository.create({ ...record, status: "REGISTERED_DORMANT" });
-  await evidenceRepository.append({
-    registryId: registry._id,
+  const initialEvidence = {
     evidenceType: "ONCHAIN_CREATION",
     sourceAuthority: "APM_ONCHAIN",
     sourceUrl: record.sourceEvidenceUrl,
@@ -199,6 +193,30 @@ export async function registerExistingFuturesMarket({
     retrievedAt: record.sourceRetrievedAt,
     version: record.mappingVersion,
     note: "Creation identity and exchange mapping evidence digest; source payload is retained outside this registry."
-  });
-  return { created: true, status: "REGISTERED_DORMANT", registry };
+  };
+  try {
+    // The repository contract requires one MongoDB transaction for registry
+    // creation plus its first immutable evidence record.
+    const registry = await registryRepository.createWithEvidence(
+      { ...record, status: "REGISTERED_DORMANT" },
+      initialEvidence
+    );
+    return { created: true, status: "REGISTERED_DORMANT", registry };
+  } catch (error) {
+    // Concurrent duplicate registrations must converge on the same frozen
+    // identity; they must never overwrite an existing mapping.
+    if (error?.code !== 11000) throw error;
+    const raced = await registryRepository.findByIdentity({
+      chainId: record.chainId,
+      factoryAddress: record.factoryAddress,
+      marketAddress: record.marketAddress
+    });
+    if (!raced) throw error;
+    const same = raced.sourceEvidenceHash === record.sourceEvidenceHash &&
+      raced.providerContractId === record.providerContractId &&
+      raced.contractMonth === record.contractMonth &&
+      raced.onchainDeadline === record.onchainDeadline;
+    if (!same) throw new Error("REGISTRY_IDENTITY_CONFLICT");
+    return { created: false, status: "REGISTERED_DORMANT", registry: raced };
+  }
 }
