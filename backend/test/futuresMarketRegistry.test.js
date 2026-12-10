@@ -30,6 +30,9 @@ const base = () => {
     sourceEvidenceHash: "b".repeat(64),
     sourceEvidenceUrl: "https://www.cmegroup.com/markets/metals/precious/gold.html",
     sourceRetrievedAt: new Date().toISOString(),
+    calendarEvidenceHash: "c".repeat(64),
+    calendarEvidenceUrl: "https://www.cmegroup.com/markets/metals/precious/gold.html",
+    calendarRetrievedAt: new Date().toISOString(),
     calendarVersion: "cme-calendar-v1",
     contractMasterVersion: "cme-master-v1",
     policyVersion: "phase4-policy-v1",
@@ -53,6 +56,8 @@ test("rejects unsupported product, exchange mismatch, bad contract and deadline 
     x => { x.officialLastTradeDate = x.targetTradeDate; },
     x => { x.onchainDeadline += 1; },
     x => { x.sourceEvidenceUrl = "https://example.com/fake"; },
+    x => { x.calendarEvidenceHash = "not-a-hash"; },
+    x => { x.calendarEvidenceUrl = "https://example.com/fake"; },
     x => { x.targetTradeDate = "2026-02-30"; }
   ]) {
     const input = base(); mutate(input);
@@ -85,7 +90,9 @@ test("registers only when the read-only on-chain identity exactly matches", asyn
   assert.equal(result.created, true);
   assert.equal(result.status, "REGISTERED_DORMANT");
   assert.equal(created.marketAddress, input.marketAddress.toLowerCase());
-  assert.equal(appended.evidenceType, "CONTRACT_MASTER");
+  assert.equal(appended.length, 2);
+  assert.equal(appended[0].evidenceType, "CONTRACT_MASTER");
+  assert.equal(appended[1].evidenceType, "EXCHANGE_CALENDAR");
 });
 
 test("blocks creator, token, fee, deadline and resolved-state mismatches", async () => {
