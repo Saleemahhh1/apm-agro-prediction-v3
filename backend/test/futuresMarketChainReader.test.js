@@ -7,6 +7,7 @@ const factoryAddress = "0x0000000000000000000000000000000000000001";
 const marketAddress = "0x0000000000000000000000000000000000000002";
 const creatorAddress = "0x0000000000000000000000000000000000000003";
 const tokenAddress = "0x0000000000000000000000000000000000000004";
+const treasuryAddress = "0x0000000000000000000000000000000000000005";
 const txHash = `0x${"a".repeat(64)}`;
 const blockHash = `0x${"b".repeat(64)}`;
 const factoryAbi = [
@@ -18,6 +19,7 @@ const marketAbi = [
   "function factory() view returns (address)",
   "function owner() view returns (address)",
   "function token() view returns (address)",
+  "function treasury() view returns (address)",
   "function deadline() view returns (uint256)",
   "function feeBps() view returns (uint256)",
   "function resolved() view returns (bool)"
@@ -46,6 +48,7 @@ function mockProvider(overrides = {}) {
         factory: factoryAddress,
         owner: creatorAddress,
         token: tokenAddress,
+        treasury: treasuryAddress,
         deadline,
         feeBps,
         resolved: false
@@ -84,6 +87,7 @@ test("read-only chain adapter verifies exact generic factory, market and creatio
   assert.equal(identity.marketFactory, factoryAddress);
   assert.equal(identity.creatorAddress, creatorAddress);
   assert.equal(identity.tokenAddress, tokenAddress);
+  assert.equal(identity.treasuryAddress, treasuryAddress);
   assert.equal(identity.factoryTokenAddress, tokenAddress);
   assert.equal(identity.deadline, 1_800_000_000);
   assert.equal(identity.feeBps, 200);
