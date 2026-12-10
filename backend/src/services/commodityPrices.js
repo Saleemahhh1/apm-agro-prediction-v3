@@ -256,12 +256,14 @@ export async function convertRegionalPricesToCurrency(data, targetCurrency, { fe
     try {
       const payload = await fetchJson(`https://open.er-api.com/v6/latest/${source}`,fetchImpl);
       const rate = Number(payload.rates?.[target]);
-      if (payload.result === "success" && Number.isFinite(rate) && rate > 0) {
-        const date = payload.time_last_update_utc || null;
+      const date = payload.time_last_update_utc;
+      const parsedUpdate = typeof date === "string" ? Date.parse(date) : NaN;
+      const updateIsValid = Number.isFinite(parsedUpdate) && parsedUpdate <= Date.now();
+      if (payload.result === "success" && Number.isFinite(rate) && rate > 0 && updateIsValid) {
         const value = {rate,date,provider:"ExchangeRate-API Open Access (daily reference rates)"};
         fxRateCache.set(cacheKey,{value,expiresAt:Date.now()+FX_CACHE_TTL_MS});
         rates.set(source,value);
-        if (date) rateDates.add(date);
+        rateDates.add(date);
       }
     } catch {
       // Keep the original source price visible when an FX quote is unavailable.
