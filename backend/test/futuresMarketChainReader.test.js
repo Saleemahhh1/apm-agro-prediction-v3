@@ -88,6 +88,10 @@ test("read-only chain adapter verifies exact generic factory, market and creatio
   assert.equal(identity.deadline, 1_800_000_000);
   assert.equal(identity.feeBps, 200);
   assert.equal(identity.confirmations, 11);
+  assert.equal(identity.creationBlockNumber, 100);
+  assert.equal(identity.creationBlockHash, blockHash);
+  assert.match(identity.factoryRuntimeCodeHash, /^0x[a-f0-9]{64}$/);
+  assert.match(identity.marketRuntimeCodeHash, /^0x[a-f0-9]{64}$/);
 });
 
 test("read-only chain adapter rejects a receipt below configured finality", async () => {
