@@ -8,6 +8,7 @@ const MARKET_ABI = [
   "function factory() view returns (address)",
   "function owner() view returns (address)",
   "function token() view returns (address)",
+  "function treasury() view returns (address)",
   "function deadline() view returns (uint256)",
   "function feeBps() view returns (uint256)",
   "function resolved() view returns (bool)"
@@ -63,13 +64,14 @@ export function createFuturesMarketChainReader({
 
       const factory = new Contract(normalizedFactory, FACTORY_ABI, provider);
       const market = new Contract(normalizedMarket, MARKET_ABI, provider);
-      const [isRegistered, factoryToken, marketFactory, creator, marketToken, deadline, feeBps, resolved] =
+      const [isRegistered, factoryToken, marketFactory, creator, marketToken, marketTreasury, deadline, feeBps, resolved] =
         await Promise.all([
           factory.isMarket(normalizedMarket),
           factory.token(),
           market.factory(),
           market.owner(),
           market.token(),
+          market.treasury(),
           market.deadline(),
           market.feeBps(),
           market.resolved()
@@ -126,6 +128,7 @@ export function createFuturesMarketChainReader({
         marketFactory: getAddress(marketFactory).toLowerCase(),
         creatorAddress: getAddress(creator).toLowerCase(),
         tokenAddress: getAddress(marketToken).toLowerCase(),
+        treasuryAddress: getAddress(marketTreasury).toLowerCase(),
         factoryTokenAddress: getAddress(factoryToken).toLowerCase(),
         deadline: Number(deadline),
         feeBps: Number(feeBps),
