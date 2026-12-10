@@ -47,7 +47,7 @@ export function validateFuturesRegistryInput(input = {}) {
   if (typeof input.provider !== "string" || !/^[A-Z0-9_-]{2,40}$/.test(input.provider)) {
     throw new TypeError("provider is invalid.");
   }
-  if (typeof input.providerContractId !== "string" || !/^[A-Za-z0-9._-]{1,120}$/.test(input.providerContractId)) {
+  if (typeof input.providerContractId !== "string" || !/^[A-Za-z0-9._-]{3,120}$/.test(input.providerContractId)) {
     throw new TypeError("Exact provider contract ID is required.");
   }
   if (typeof input.contractMonth !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.contractMonth)) {
