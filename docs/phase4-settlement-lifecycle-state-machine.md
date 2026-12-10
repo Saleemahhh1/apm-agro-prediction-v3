@@ -98,7 +98,7 @@ Never store API keys, bearer tokens, signed URLs or secret-bearing headers in ev
 - Eligibility service: evaluates deterministic policy; fail-closed, no signer.
 - Keeper: may request/persist PAUSE only for a market where authorized; cannot resume or resolve.
 - Reviewer: verifies settlement evidence under an approved role policy; cannot bypass contract owner authorization.
-- Factory Owner / existing authorized resolver: sole authority for resume and on-chain resolution under the current approved contract policy.
+- Factory Owner: sole authority for resume in the keeper-enabled branch. Resolution authority is NOT Factory-Owner-only in the reviewed source: the market creator (`market.owner()`) OR Factory Owner may resolve. A futures-specific Factory-Owner-only rule requires a separately reviewed contract change.
 - AI assistant: may summarize evidence and flag anomalies; cannot choose an outcome, approve finality, or submit a transaction.
 
 ## 8. Invariants and regression protection
@@ -169,3 +169,40 @@ The Keeper Foundation remains verified and dormant at code/CI level only. Its cu
 The futures catalog must remain read-only, unavailable and non-tradable. No provider integration is possible until credentials and written rights are obtained. No market creation, staking, settlement resolver, automated resolution, refund path, worker, signer, migration, merge or deployment is introduced by this document.
 
 This design deliberately respects the original APM foundation: improve one bounded subsystem at a time, prove it with targeted tests, preserve existing behavior, and require explicit owner approval before consequential activation.
+
+
+## 14. Contract compatibility and implementation-gap audit — 2026-12-10
+
+**Audit method:** Read-only source inspection of both repositories' `main` and isolated feature branches, branch comparisons, route/service composition, and current CI run #122. No source runtime code or contract was changed by this audit.
+
+### Verified contract facts
+
+1. Solidity `main` has neither `tradingPaused` nor market-scoped Keeper authorization. Those controls exist only in `feature/phase4-keeper-safety`. The feature branch is 17 commits ahead / 0 behind `main`; it is not deployed. Existing deployed markets therefore must not be assumed to have this pause capability.
+2. In the Keeper branch, `PredictionMarket.placeBet` requires both `block.timestamp < deadline` and `!tradingPaused`. The immutable deadline is an independent hard stop; a backend-only cutoff cannot stop direct contract calls.
+3. In the Keeper branch, `MarketFactory.setMarketTradingPaused` permits the creator, Factory Owner, or market-scoped Keeper to pause. Only Factory Owner may resume. Keeper cannot resolve.
+4. `MarketFactory.resolveMarket` permits either `market.owner()` (the creator) or Factory Owner. The earlier statement that Factory Owner is the sole resolver was incorrect and is superseded by section 7 above. A Factory-Owner-only futures resolution policy requires a separately reviewed contract change and tests.
+5. `createMarket(question, deadline, feeBps)` does not persist exact exchange contract ID/month, exchange trade date, settlement source, currency/unit, evidence digest, or policy version. The current generic factory cannot enforce immutable futures identity.
+6. Existing `refundMode` is activated by the no-winning-pool resolution condition. It is not a general provider-outage, missing-settlement, cancellation, or dispute refund facility. Claims remain dependent on `resolved == true`; no outage refund must be promised or implemented using the current claim path without new contract design.
+7. The feature branch's pause event and market read-back can support the current reconciliation design at source level, but no live deployed bytecode, RPC, reorg, or production transaction behavior was verified in this audit.
+
+### Verified backend boundaries and gaps
+
+1. `/api/futures/catalog` is read-only and returns all four futures instruments as unavailable/non-tradable. It does not create markets or invoke a provider.
+2. `evaluateCommodityMarketEligibility` composes calendar validation before quote validation, which is the correct fail-closed direction. However, it is not currently a live market activation path.
+3. `validateCommodityMarketSession` validates a caller-supplied normalized calendar envelope, timestamp freshness, host suffix, session window and declared breaks. It does not authenticate the feed payload, prove that the source is an official licensed machine-readable feed, or prove that `breaksComplete` is truthful. A caller can supply a structurally valid fabricated envelope. This validator is not an authenticated official-calendar adapter.
+4. `validateCommodityMarketQuote` checks provider, configured expected symbol, real-time mode, positive price, timestamp freshness and market-open flag. It does not itself require a non-empty exact contract identifier, currency, quotation unit, settlement methodology or mapping-version evidence; `contract` is currently optional. The provider adapter must enforce those fields before this validator can be used for futures trading.
+5. The app branch includes inherited non-futures changes, including commodity-price service/tests and route/server changes, in addition to futures/keeper files. The branch is 135 commits ahead / 0 behind `main`, with merge base `a98a801e1889891f0b13e862308691e05d6f11d8`. The ahead count includes inherited history; it is not a count of changes from this audit. Before any PR/merge, perform a separate scope and regression review of every changed legacy file.
+6. CI run #122 completed successfully for backend install, syntax checks and tests, and frontend install/build. This verifies the current branch at CI level; it does not resolve the runtime, licensing, calendar authenticity, deployment, or contract blockers listed here.
+
+### Required correction to lifecycle semantics
+
+- `PAUSE_PENDING` is an application/outbox state, not an on-chain trading lock. It must never be represented to users or downstream services as confirmed paused.
+- The lifecycle must require a confirmed on-chain pause before entering `AWAITING_SETTLEMENT` when the staking cutoff precedes the immutable contract deadline. If the transaction cannot be confirmed, the market remains unresolved and operationally blocked; direct contract calls may still be possible until pause confirmation or deadline.
+- The current generic contract cannot enforce exact futures identity or a Factory-Owner-only resolver rule. Do not implement a futures settlement resolver against it until the owner chooses and separately approves either a compatible limitation set or a versioned futures-capable contract.
+- No refund, auto-resolution, alternate settlement source, automatic rollover, or signer capability is authorized by this audit.
+
+### Audit disposition
+
+**SOURCE-LEVEL AUDIT COMPLETE FOR THIS PASS; IMPLEMENTATION AND ACTIVATION BLOCKED.**
+
+Next engineering task is a read-only design comparison of (A) generic contract reuse with explicit limitations versus (B) a separately versioned futures-specific contract. That comparison must include storage/immutability, pause/cutoff guarantees, resolver authority, settlement evidence binding, claim/refund accounting, migration/deployment isolation, bytecode size, and regression risks. No option is selected in this audit.
