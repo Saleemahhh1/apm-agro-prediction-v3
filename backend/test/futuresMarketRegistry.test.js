@@ -4,7 +4,7 @@ import { validateFuturesRegistryInput, registerExistingFuturesMarket } from "../
 
 const addr = (n) => `0x${String(n).padStart(40, "0")}`;
 const base = () => {
-  const cutoff = new Date(Date.now() + 60_000);
+  const cutoff = new Date(Math.ceil((Date.now() + 60_000) / 1000) * 1000);
   const deadline = Math.floor(cutoff.getTime() / 1000);
   return {
     chainId: 97,
@@ -76,11 +76,10 @@ test("registers only when the read-only on-chain identity exactly matches", asyn
   };
   const registryRepository = {
     async findByIdentity() { return null; },
-    async create(value) { created = value; return { _id: "registry-1", ...value }; }
+    async createWithEvidence(value, evidence) { created = value; appended = evidence; return { _id: "registry-1", ...value }; }
   };
-  const evidenceRepository = { async append(value) { appended = value; } };
   const result = await registerExistingFuturesMarket({
-    input, chainReader, registryRepository, evidenceRepository,
+    input, chainReader, registryRepository,
     expectedChainId: 97, expectedTokenAddress: input.tokenAddress
   });
   assert.equal(result.created, true);
