@@ -60,6 +60,9 @@ function officialHost(url, authority) {
 }
 
 export function validateFuturesRegistryInput(input = {}) {
+  if (!Number.isSafeInteger(input.chainId) || input.chainId <= 0) {
+    throw new TypeError("chainId must be a positive safe integer.");
+  }
   const product = PRODUCTS[input.product];
   if (!product) throw new TypeError("Unsupported futures product.");
   if (input.exchange !== product.exchange || input.exchangeTimezone !== product.timezone) {
@@ -93,6 +96,7 @@ export function validateFuturesRegistryInput(input = {}) {
   if (!Number.isSafeInteger(input.onchainDeadline) || input.onchainDeadline <= 0) {
     throw new TypeError("onchainDeadline must be a positive Unix timestamp in seconds.");
   }
+  if (cutoff.getTime() <= Date.now()) throw new TypeError("bettingCutoffAt must be in the future for a new futures registration.");
   if (cutoff.getTime() % 1000 !== 0 || cutoff.getTime() / 1000 !== input.onchainDeadline) {
     throw new TypeError("Immutable on-chain deadline must exactly equal the verified betting cutoff.");
   }
