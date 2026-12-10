@@ -81,5 +81,7 @@ A provider's presence on an exchange vendor list, an HTTPS hostname, or a succes
 
 - Provider-neutral quote validation, official-calendar snapshot validation, and composed eligibility validation exist in the Phase 4 feature branch.
 - These modules fail closed and deliberately do not fetch external data.
-- A real Barchart/CME/ICE adapter, dedicated futures route, futures UI, and production provider entitlement are not yet verified or enabled.
+- A read-only `GET /api/futures/catalog` route is now mounted with its own rate limit. It lists the four approved instruments but explicitly returns `available: false` and `tradable: false` for every market, with no price field, until provider and official-calendar adapters are verified.
+- The route has an integration test asserting all four markets remain unavailable and no price is exposed.
+- A real Barchart/CME/ICE quote/calendar adapter, futures UI, and production provider entitlement are not yet verified or enabled.
 - Contract trading-pause protection and contract-size tests are implemented on the separate contract feature branch.
