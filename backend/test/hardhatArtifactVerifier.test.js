@@ -114,7 +114,7 @@ function pinnedFixture() {
         compilerSettingsKeccak256: `0x${"2".repeat(64)}`,
         artifactSha256: "3".repeat(64),
         deployedBytecodeKeccak256: `0x${"4".repeat(64)}`,
-        normalizedRuntimeKeccak256: keccak256("0x60000000"),
+        normalizedRuntimeKeccak256: keccak256("0x6000abcd"),
         runtimeByteLength: 4,
         immutableReferences: { "1": [{ start: 1, length: 1 }] },
         deployedLinkReferences: {}
