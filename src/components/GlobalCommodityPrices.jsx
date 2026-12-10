@@ -26,6 +26,7 @@ export default function GlobalCommodityPrices(){
         <button type="button" onClick={()=>load({refresh:true})} disabled={loading} className="rounded-lg border border-apmGold/30 px-3 py-2 text-xs font-semibold text-apmGold transition hover:bg-apmGold/10 disabled:opacity-50">{loading?"Updating…":"Refresh benchmarks"}</button>
       </div>
       {error&&<p role="alert" className="mt-4 rounded-lg border border-red-400/25 bg-red-500/10 p-3 text-xs text-red-100">{error}</p>}
+      {data?.stale===true&&<p role="status" className="mt-4 rounded-lg border border-apmGold/30 bg-apmGold/10 p-3 text-xs leading-5 text-apmGold">The latest FAO refresh failed. These are previously cached observations, not newly verified prices. Check each observation date before relying on it.</p>}
       {!data&&loading&&<p className="mt-5 text-sm text-white/50">Loading international benchmark observations…</p>}
       {data&&<>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
@@ -46,7 +47,7 @@ export default function GlobalCommodityPrices(){
         <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-[10px] text-white/40">
           <span>Source: FAO GIEWS FPMA International Prices</span>
           <a href={data.sourceUrl} target="_blank" rel="noreferrer" className="text-apmGold hover:underline">View source data ↗</a>
-          <span>Latest observation: {data.updatedAt||"Not available"} · {data.cached?"Cached":"Retrieved now"}</span>
+          <span>Latest observation: {data.updatedAt||"Not available"} · {data.stale?"Stale cache · refresh failed":data.cached?"Cached":"Retrieved now"}</span>
         </div>
         <p className="mt-2 text-[10px] leading-4 text-white/35">These are selected international market benchmarks, not one universal retail price. Local prices may differ because of transport, taxes, quality, market conditions and exchange rates. Fertilizer remains unavailable until a verified global fertilizer feed is integrated.</p>
       </>}
