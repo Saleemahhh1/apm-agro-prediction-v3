@@ -58,3 +58,17 @@ APM does not yet have a Barchart OnDemand account/API key or confirmed entitleme
 7. Test in a non-production environment with read-only requests and synthetic fixtures. Keep the APM catalog unavailable and staking disabled until every legal, data, calendar, and technical gate is approved.
 
 **No account has been created and no vendor has been contacted by this research.** Do not enable live data or trading based solely on a trial key, sample response, public product page, or successful API call.
+
+
+
+## 10. Official expiry/calendar and data-rights findings (2026-12-10)
+
+- CME's official expiration calendar supports filtering by product name/code and event type, including Last Trade Date. Its product-calendar description says it covers active products and provides first/last trade and settlement dates. This is the correct official reference for per-contract CME dates, but the public interactive page is not, by itself, an authenticated APM machine feed.
+- ICE's official expiry calendar lists product-level events and exposes a Brent expiry details page with contract month, first trade date, last trade date, and final settlement date for individual months. The official Brent product specification confirms symbol B / logical BRN and its product-specific last-trading rule. Again, public webpage availability does not establish a licensed/authenticated machine feed for automated APM use.
+- CME's current public settlement FAQ distinguishes public website publication (midnight CT delay) from licensed real-time market-data channels and DataMine end-of-market files. Any settlement deadline must be derived from the selected licensed channel's service terms.
+- CME's Information License Agreement restricts redistribution and use of CME information in creation/settlement/maintenance of financial or derivative products unless expressly licensed. ICE says public display of delayed prices requires a Public Display Agreement and redistribution of ICE futures data requires an authorized vendor agreement. A Barchart API subscription alone must not be assumed to satisfy every exchange-side use right.
+- The current public NYMEX Chapter 200 PDF contains Rule 200102.F but bears a 2009 copyright notice. Use it as a research lead only; before production use, reconcile against the latest effective rulebook revision and CME's official per-contract CL expiration-calendar entry. If either is unavailable or conflicting, fail closed.
+
+### Operational implication
+
+No source adapter can be called trusted solely because it uses HTTPS or returns data from an official-looking domain. Production requires documented source authorization, authentication/integrity controls, effective-date/version tracking, contract-specific records, and a written rights matrix covering APM's public display and prediction-market settlement use. Until then, retain the catalog-only state.
