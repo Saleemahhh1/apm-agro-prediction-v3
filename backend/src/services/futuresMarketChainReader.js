@@ -38,7 +38,7 @@ export function createFuturesMarketChainReader({
       const normalizedFactory = getAddress(factoryAddress);
       const normalizedMarket = getAddress(marketAddress);
       const network = await provider.getNetwork();
-      if (BigInt(network.chainId) !== BigInt(chainId)) {
+      if (BigInt(network.chainId) !== BigInt(chainId) || !Number.isSafeInteger(Number(network.chainId))) {
         throw new Error("CHAIN_ID_MISMATCH");
       }
 
@@ -65,7 +65,8 @@ export function createFuturesMarketChainReader({
         ]);
 
       const receipt = await provider.getTransactionReceipt(creationTransactionHash);
-      if (!receipt || receipt.status !== 1 || receipt.to?.toLowerCase() !== normalizedFactory.toLowerCase()) {
+      if (!receipt || receipt.status !== 1 || receipt.to?.toLowerCase() !== normalizedFactory.toLowerCase() ||
+          receipt.hash?.toLowerCase() !== creationTransactionHash.toLowerCase()) {
         throw new Error("CREATION_RECEIPT_INVALID");
       }
       const currentBlock = await provider.getBlockNumber();
@@ -100,6 +101,11 @@ export function createFuturesMarketChainReader({
       if (BigInt(event.args.deadline) !== BigInt(deadline) ||
           BigInt(event.args.feeBps) !== BigInt(feeBps)) {
         throw new Error("CREATION_EVENT_CONFIGURATION_MISMATCH");
+      }
+
+      if (getAddress(factoryToken) !== getAddress(marketToken)) throw new Error("FACTORY_MARKET_TOKEN_MISMATCH");
+      if (BigInt(deadline) > BigInt(Number.MAX_SAFE_INTEGER) || BigInt(feeBps) > BigInt(Number.MAX_SAFE_INTEGER)) {
+        throw new Error("ONCHAIN_INTEGER_OUT_OF_RANGE");
       }
 
       return {
