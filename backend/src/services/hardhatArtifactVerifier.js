@@ -114,3 +114,67 @@ export function createHardhatArtifactVerifier({ approvedArtifacts } = {}) {
       actual === expected.normalizedTemplate;
   };
 }
+
+/**
+ * Verifies deployed runtime code against the reviewed, provenance-pinned
+ * compiler output. Only Solidity compiler-declared immutable ranges are
+ * masked; every other byte must match the reviewed runtime template hash.
+ */
+export function createPinnedHardhatArtifactVerifier({
+  approvedPins,
+  provenance
+} = {}) {
+  if (!approvedPins || typeof approvedPins !== "object" ||
+      !provenance || typeof provenance !== "object") {
+    throw new TypeError("Reviewed artifact pins and provenance are required.");
+  }
+  if (!/^[a-f0-9]{40}$/.test(provenance.sourceCommit || "") ||
+      provenance.compilerVersion !== "0.8.20" ||
+      provenance.hardhatVersion !== "2.30.0" ||
+      !/^[a-f0-9]{64}$/.test(provenance.buildInfoSha256 || "") ||
+      !/^[a-f0-9]{64}$/.test(provenance.packageLockSha256 || "") ||
+      !/^[a-f0-9]{64}$/.test(provenance.packageJsonSha256 || "") ||
+      !/^[a-f0-9]{64}$/.test(provenance.hardhatConfigSha256 || "")) {
+    throw new TypeError("Reviewed Solidity provenance is invalid or unsupported.");
+  }
+
+  const prepared = new Map();
+  for (const [kind, pin] of Object.entries(approvedPins)) {
+    if (!pin || typeof pin !== "object" ||
+        typeof pin.contractName !== "string" ||
+        typeof pin.sourceName !== "string" ||
+        !/^[a-f0-9]{64}$/.test(pin.sourceSha256 || "") ||
+        !/^0x[a-f0-9]{64}$/i.test(pin.sourceContentKeccak256 || "") ||
+        !/^0x[a-f0-9]{64}$/i.test(pin.compilerSettingsKeccak256 || "") ||
+        !/^[a-f0-9]{64}$/.test(pin.artifactSha256 || "") ||
+        !/^0x[a-f0-9]{64}$/i.test(pin.deployedBytecodeKeccak256 || "") ||
+        !/^0x[a-f0-9]{64}$/i.test(pin.normalizedRuntimeKeccak256 || "") ||
+        !Number.isSafeInteger(pin.runtimeByteLength) || pin.runtimeByteLength <= 0) {
+      throw new TypeError(`Reviewed artifact pin is invalid for ${kind}.`);
+    }
+    if (hasReferences(pin.deployedLinkReferences)) {
+      throw new TypeError(`Linked libraries are not supported for ${kind}.`);
+    }
+    // Validate every immutable range against the pinned runtime byte length
+    // before accepting any chain-supplied bytecode.
+    maskImmutableReferences("0".repeat(pin.runtimeByteLength * 2), pin.immutableReferences);
+    prepared.set(kind, {
+      runtimeByteLength: pin.runtimeByteLength,
+      immutableReferences: pin.immutableReferences,
+      normalizedRuntimeKeccak256: pin.normalizedRuntimeKeccak256.toLowerCase()
+    });
+  }
+
+  return async ({ contractKind, bytecode }) => {
+    const pin = prepared.get(contractKind);
+    if (!pin) return false;
+    try {
+      const actual = bytesFromHex(bytecode, "deployed bytecode");
+      if (actual.length / 2 !== pin.runtimeByteLength) return false;
+      const normalized = maskImmutableReferences(actual, pin.immutableReferences);
+      return keccak256(`0x${normalized}`).toLowerCase() === pin.normalizedRuntimeKeccak256;
+    } catch {
+      return false;
+    }
+  };
+}
