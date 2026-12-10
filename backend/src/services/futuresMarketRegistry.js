@@ -186,8 +186,8 @@ export async function registerExistingFuturesMarket({
   }
 
   const initialEvidence = {
-    evidenceType: "ONCHAIN_CREATION",
-    sourceAuthority: "APM_ONCHAIN",
+    evidenceType: "CONTRACT_MASTER",
+    sourceAuthority: record.exchange === "ICE_FUTURES_EUROPE" ? "ICE" : "CME",
     sourceUrl: record.sourceEvidenceUrl,
     evidenceHash: record.sourceEvidenceHash,
     retrievedAt: record.sourceRetrievedAt,
