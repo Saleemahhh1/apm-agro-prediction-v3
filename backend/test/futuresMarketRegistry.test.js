@@ -74,7 +74,7 @@ test("registers only when the read-only on-chain identity exactly matches", asyn
       return {
         chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
         isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
-        tokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
+        tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
         resolved: false, creationTransactionHash: input.creationTransactionHash
       };
     }
@@ -100,7 +100,7 @@ test("blocks creator, token, fee, deadline and resolved-state mismatches", async
   const identity = {
     chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
-    tokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
+    tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
     resolved: false, creationTransactionHash: input.creationTransactionHash
   };
   const repos = {
@@ -126,7 +126,7 @@ test("does not overwrite a conflicting registry identity", async () => {
   const identity = {
     chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
-    tokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
+    tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
     resolved: false, creationTransactionHash: input.creationTransactionHash
   };
   await assert.rejects(() => registerExistingFuturesMarket({
