@@ -85,7 +85,7 @@ test("registers only when the read-only on-chain identity exactly matches", asyn
   assert.equal(result.created, true);
   assert.equal(result.status, "REGISTERED_DORMANT");
   assert.equal(created.marketAddress, input.marketAddress.toLowerCase());
-  assert.equal(appended.evidenceType, "ONCHAIN_CREATION");
+  assert.equal(appended.evidenceType, "CONTRACT_MASTER");
 });
 
 test("blocks creator, token, fee, deadline and resolved-state mismatches", async () => {
@@ -98,7 +98,6 @@ test("blocks creator, token, fee, deadline and resolved-state mismatches", async
   };
   const repos = {
     registryRepository: { async findByIdentity() { return null; }, async create(v) { return v; } },
-    evidenceRepository: { async append() {} }
   };
   for (const [field, value, expected] of [
     ["creatorAddress", addr(9), "CREATOR_MISMATCH"],
@@ -128,9 +127,8 @@ test("does not overwrite a conflicting registry identity", async () => {
     registryRepository: {
       async findByIdentity() { return { sourceEvidenceHash: "different", providerContractId: input.providerContractId,
         contractMonth: input.contractMonth, onchainDeadline: input.onchainDeadline }; },
-      async create() { throw new Error("must not create"); }
+      async createWithEvidence() { throw new Error("must not create"); }
     },
-    evidenceRepository: { async append() {} },
     expectedChainId: 97, expectedTokenAddress: input.tokenAddress
   }), /REGISTRY_IDENTITY_CONFLICT/);
 });
