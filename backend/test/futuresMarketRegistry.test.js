@@ -187,6 +187,7 @@ test("rejects duplicate market identity if any frozen commercial or evidence fie
       async createWithEvidence() { throw new Error("must not mutate existing record"); }
     },
     expectedChainId: 97,
+    expectedFactoryAddress: input.factoryAddress,
     expectedTokenAddress: input.tokenAddress
   }), /REGISTRY_IDENTITY_CONFLICT/);
 });
