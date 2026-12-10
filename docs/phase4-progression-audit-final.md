@@ -189,3 +189,33 @@ The subsequent official-source review now confirms:
 This closes the research-level product rule identification task, but not the production source-adapter gate. The team still lacks a verified authenticated/licensed machine-readable contract-master feed and has not reconciled the WTI rulebook PDF revision against the latest effective rulebook publication. The exact expiry for each candidate contract must be sourced from the official per-contract exchange calendar, not computed from an unverified generic formula.
 
 The approved nearest-eligible-contract selection rule and immutable no-rollover binding remain the policy. Numerical expiry buffer, source authentication, provider data rights, creation window, post-creation invalidation/refund, settlement publication deadline/corrections, and implementation authorization remain open. Keep all futures catalog entries unavailable/non-tradable.
+
+
+## 12. Controlled closure update (2026-12-10)
+
+The owner-approved contract-month selection decision and the official expiry-rule research have now been reconciled across the Phase 4 documents. The remaining text no longer treats the selection algorithm itself as pending. The selection policy is approved; a numerical expiry buffer and a trusted, authenticated/licensed production contract-master source are not.
+
+The latest five commits after the prior expiry-rule correction changed **documentation only**:
+- `docs/phase4-contract-month-selection-research.md`
+- `docs/phase4-futures-integration-boundary.md`
+- `docs/phase4-provider-adapter-contract.md`
+- `docs/phase4-settlement-reference-price-research.md`
+- `docs/phase4-progression-audit-final.md`
+
+No backend/frontend source, tests, dependencies, configuration, smart contracts, FAO/FPMA, FX, BNB/APM, authentication, or wallet files changed in this documentation reconciliation. The feature branch remains isolated from `main`; latest comparison at this update: 97 commits ahead, 0 behind. No merge or deployment was performed.
+
+CI run `48457780478` passed backend syntax, backend tests, and frontend build for the preceding source-identical commit `8a1a6c029757b8c4a23cd36b8f29b9c33b416e88`. No workflow run was returned for the latest documentation-only commit `2ccfbe26d617cf0a0b62a4cf03fe3ea6cd88c142`; therefore this latest commit is **not** marked CI-passed. Because the five intervening commits are docs-only, the previous code test result remains relevant to the unchanged source, but it is not a CI result for the latest SHA.
+
+The WTI rulebook cross-check confirms that the official NYMEX Rulebook index currently lists Chapter 200 and the Chapter 200 PDF contains Rule 200102.F. The public PDF surfaced by the index carries an old copyright notice, so production implementation must still reconcile the latest effective rulebook revision with the official per-contract CME expiration-calendar record. No expiry formula or synthetic contract calendar has been implemented.
+
+### Remaining hard activation gates
+
+1. Owner decision on a per-product numerical expiry buffer or an explicitly approved alternative risk control.
+2. Trusted, authenticated, licensed official contract-master and expiry records, including effective-date/version handling and conflict resolution.
+3. Verified Barchart account, API credentials, exact symbols/contracts, written exchange/provider rights for real-time quotes, public display, prediction-market/reference-price use, settlement data, retention and redistribution.
+4. Authenticated official product-specific calendar feed for sessions, holidays, early closes, DST and all breaks.
+5. Owner approval of settlement final-publication SLA, escalation deadline, corrections/disputes, unavailable-reference/refund path, evidence retention, authorized reviewer roles, creation window and post-creation invalidation.
+6. Separate implementation authorization for any market creation/resolution/keeper path, followed by contract review, tests, CI and preview regression.
+7. Full deployed-preview regression with test-account evidence for agriculture prices, BNB/APM, authentication/session, wallet, create/bet/position/claim/refund/persistence paths.
+
+These gates cannot be honestly closed by inventing business policy, fabricating a provider entitlement, or treating public webpages as authenticated production feeds. Keep all four futures markets catalog-only, unavailable and non-tradable. This update does not authorize provider integration, market creation, resolver/keeper activation, contract edits, merge, or deployment.
