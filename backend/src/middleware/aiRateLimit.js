@@ -1,7 +1,7 @@
 import rateLimit from "express-rate-limit";
 
-const DEFAULT_WINDOW_MS = 10 * 60 * 1000;
-const DEFAULT_LIMIT = 12;
+export const AI_RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+export const AI_RATE_LIMIT_MAX_REQUESTS = 12;
 
 /**
  * Limits AI endpoint traffic by the request IP.
@@ -9,8 +9,8 @@ const DEFAULT_LIMIT = 12;
  * backend instances must configure a shared store before scaling horizontally.
  */
 export function createAiRateLimiter({
-  windowMs = DEFAULT_WINDOW_MS,
-  limit = DEFAULT_LIMIT
+  windowMs = AI_RATE_LIMIT_WINDOW_MS,
+  limit = AI_RATE_LIMIT_MAX_REQUESTS
 } = {}) {
   return rateLimit({
     windowMs,
