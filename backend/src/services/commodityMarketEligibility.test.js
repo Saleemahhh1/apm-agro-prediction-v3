@@ -22,8 +22,10 @@ const quote = {
   price: 4200.5,
   timestamp: new Date(now - 10_000).toISOString(),
   mode: "R",
+  contractId: "COMEX-GC-2026-12",
   currency: "USD",
-  contract: "provider-confirmed-contract"
+  unit: "USD per troy ounce",
+  mappingVersion: "gold-contract-map-v1"
 };
 const evaluate = (overrides = {}) => evaluateCommodityMarketEligibility({
   instrumentId: "gold",
@@ -31,6 +33,10 @@ const evaluate = (overrides = {}) => evaluateCommodityMarketEligibility({
   quote,
   expectedProvider: "verified-provider",
   expectedSymbol: "VERIFIED-GOLD-SYMBOL",
+  expectedContractId: "COMEX-GC-2026-12",
+  expectedCurrency: "USD",
+  expectedUnit: "USD per troy ounce",
+  expectedMappingVersion: "gold-contract-map-v1",
   now,
   ...overrides
 });
