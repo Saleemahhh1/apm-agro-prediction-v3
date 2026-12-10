@@ -12,6 +12,7 @@ export const REVIEWED_SOLIDITY_PROVENANCE = Object.freeze({
   sourceRepository: "Saleemahhh1/Apm-hardhat-contract",
   sourceBranch: "feature/phase4-keeper-safety",
   sourceCommit: "bb9c7239e1a024a31fdfd2a8d0704bc792f0385d",
+  artifactBundleSha256: "951c2429fec4d3b261f117d2a3aa677984d2b77a22299949f8d6955fb803950a",
   compilerVersion: "0.8.20",
   hardhatVersion: "2.30.0",
   evmVersion: "paris",
