@@ -29,7 +29,7 @@ export async function buildApprovedCommodityContext({
 }) {
   const country = safeText(user?.country, 80);
   const state = safeText(user?.state, 100);
-  const currencyCode = safeText(user?.currencyCode, 3).toUpperCase();
+  const currencyCode = safeText(user?.currencyCode).toUpperCase();
 
   if (!country || !/^[A-Z]{3}$/.test(currencyCode)) {
     return {
