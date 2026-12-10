@@ -12,6 +12,12 @@ function safeText(value, max = 120) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+function isIsoObservationDate(value) {
+  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 /**
  * Builds a bounded AI context from the signed-in user's own APM profile.
  * No client-supplied prices, sources, URLs, FX values or profile selectors are used.
@@ -37,32 +43,42 @@ export async function buildApprovedCommodityContext({
   const converted = await convertPrices(raw, currencyCode);
   const commodities = (Array.isArray(converted?.commodities) ? converted.commodities : []).map(item => {
     const records = (Array.isArray(item.records) ? item.records : [])
-      .slice(0, MAX_RECORDS_PER_COMMODITY)
       .map(record => {
         const originalPrice = finiteNumber(record.originalPrice) ?? finiteNumber(record.price);
-        const convertedPrice = finiteNumber(record.convertedPrice);
+        const proposedConvertedPrice = finiteNumber(record.convertedPrice);
         const originalCurrency = safeText(record.originalCurrency, 3).toUpperCase() || safeText(record.currency, 3).toUpperCase() || null;
-        const displayCurrency = safeText(record.displayCurrency, 3).toUpperCase() || null;
+        const proposedDisplayCurrency = safeText(record.displayCurrency, 3).toUpperCase() || null;
+        const proposedFxRate = finiteNumber(record.fxRate);
+        const proposedFxDate = safeText(record.fxDate, 80) || null;
+        const proposedFxProvider = safeText(record.fxProvider, 100) || null;
+        const conversionHasProvenance = proposedFxRate !== null && proposedFxRate > 0 &&
+          Boolean(proposedFxDate && proposedFxProvider);
+        const conversionIsVerified = proposedConvertedPrice !== null && proposedConvertedPrice > 0 &&
+          proposedDisplayCurrency === currencyCode && conversionHasProvenance;
+        const sourcePrice = finiteNumber(record.price);
+        const price = conversionIsVerified ? proposedConvertedPrice : originalPrice ?? sourcePrice;
+        const currency = conversionIsVerified ? proposedDisplayCurrency : originalCurrency;
         const source = safeText(record.source, 100);
         return {
           market: safeText(record.market) || "Market not specified",
           administrativeArea: safeText(record.administrativeArea) || null,
-          price: convertedPrice ?? finiteNumber(record.price),
-          currency: displayCurrency || originalCurrency,
+          price,
+          currency,
           originalPrice,
           originalCurrency,
-          convertedPrice,
-          displayCurrency,
+          convertedPrice: conversionIsVerified ? proposedConvertedPrice : null,
+          displayCurrency: conversionIsVerified ? proposedDisplayCurrency : null,
           unit: safeText(record.unit, 60) || "unit not specified",
-          observationDate: safeText(record.date, 40) || null,
+          observationDate: isIsoObservationDate(record.date) ? record.date : null,
           periodicity: safeText(record.periodicity, 30) || null,
           source,
-          fxRate: finiteNumber(record.fxRate),
-          fxDate: safeText(record.fxDate, 80) || null,
-          fxProvider: safeText(record.fxProvider, 100) || null
+          fxRate: conversionIsVerified ? proposedFxRate : null,
+          fxDate: conversionIsVerified ? proposedFxDate : null,
+          fxProvider: conversionIsVerified ? proposedFxProvider : null
         };
       })
-      .filter(record => record.price !== null && record.price > 0 && record.observationDate && record.source);
+      .filter(record => record.price !== null && record.price > 0 && record.observationDate && record.source)
+      .slice(0, MAX_RECORDS_PER_COMMODITY);
 
     return {
       commodity: safeText(item.label, 60) || safeText(item.id, 40),
