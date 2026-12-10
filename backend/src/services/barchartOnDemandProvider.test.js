@@ -11,6 +11,11 @@ const mapping = {
   currency: "USD",
   unit: "USD per troy ounce",
   mappingVersion: "gold-contract-map-v1",
+  expectedMonth: "12",
+  expectedYear: "2026",
+  expectedExpirationDate: "2026-12-29",
+  expectedLastTradingDay: "2026-12-29",
+  providerUnitCode: "1",
   expectedName: "Gold Dec 26"
 };
 const goodPayload = {
@@ -22,7 +27,12 @@ const goodPayload = {
     lastPrice: 4200.5,
     tradeTimestamp: "2026-12-10T09:59:58-06:00",
     serverTimestamp: "2026-12-10T10:00:00-06:00",
-    tradeDate: "2026-12-10"
+    tradeDate: "2026-12-10",
+    month: "12",
+    year: "2026",
+    expirationDate: "2026-12-29",
+    lastTradingDay: "2026-12-29",
+    unitCode: "1"
   }]
 };
 const response = payload => ({ ok: true, json: async () => payload });
@@ -53,6 +63,8 @@ test("requests a single explicitly mapped contract via server-side POST and norm
   assert.equal(result.quote.currency, "USD");
   assert.equal(result.quote.unit, "USD per troy ounce");
   assert.equal(result.quote.price, 4200.5);
+  assert.match(new URLSearchParams(request.options.body).get("fields"), /month/);
+  assert.match(new URLSearchParams(request.options.body).get("fields"), /lastTradingDay/);
   assert.equal(result.quote.timestamp, "2026-12-10T15:59:58.000Z");
   assert.equal(request.options.method, "POST");
   assert.equal(request.options.redirect, "error");
@@ -102,6 +114,23 @@ test("rejects invalid price, missing trade date, HTTP and provider response erro
     apiKey: "secret", mappings: { gold: mapping }, fetchImpl: async () => ({ ok: false })
   });
   assert.equal((await httpProvider.getQuote("gold")).reason, "provider_http_error");
+});
+
+test("rejects provider futures metadata that does not match the reviewed contract month, expiry, LTD or unit code", async () => {
+  const mutations = [
+    { month: "02" },
+    { year: "2027" },
+    { expirationDate: "2027-02-26" },
+    { lastTradingDay: "2026-12-28" },
+    { unitCode: "2" }
+  ];
+  for (const mutation of mutations) {
+    const provider = createBarchartOnDemandProvider({
+      apiKey: "secret", mappings: { gold: mapping },
+      fetchImpl: async () => response({ ...goodPayload, results: [{ ...goodPayload.results[0], ...mutation }] })
+    });
+    assert.equal((await provider.getQuote("gold")).reason, "provider_contract_metadata_mismatch");
+  }
 });
 
 test("requires an explicit reviewed mapping version", async () => {
