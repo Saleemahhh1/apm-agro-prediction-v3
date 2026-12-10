@@ -134,20 +134,29 @@ test("AI chat derives approved context from the authenticated profile and ignore
   assert.match(providerRequest.system, /never resolve a market/i);
 });
 
-test("AI chat does not call the provider when trusted commodity context retrieval fails", async () => {
+test("AI chat does not call the provider or log upstream error details when context retrieval fails", async () => {
   let providerCalls = 0;
-  await withServer(createAiRouter({
-    authMiddleware: authenticated,
-    provider: async () => { providerCalls += 1; return { answer: "should not run" }; },
-    contextBuilder: async () => { throw new Error("upstream unavailable"); }
-  }), async baseUrl => {
-    const response = await fetch(`${baseUrl}/api/ai/chat`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ question: "Explain rice prices" })
+  const originalError = console.error;
+  const logged = [];
+  console.error = (...args) => logged.push(args);
+  try {
+    await withServer(createAiRouter({
+      authMiddleware: authenticated,
+      provider: async () => { providerCalls += 1; return { answer: "should not run" }; },
+      contextBuilder: async () => { throw new Error("sensitive upstream detail"); }
+    }), async baseUrl => {
+      const response = await fetch(`${baseUrl}/api/ai/chat`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ question: "Explain rice prices" })
+      });
+      assert.equal(response.status, 502);
+      assert.equal((await response.json()).code, "AI_SERVICE_UNAVAILABLE");
     });
-    assert.equal(response.status, 502);
-    assert.equal((await response.json()).code, "AI_SERVICE_UNAVAILABLE");
-  });
+  } finally {
+    console.error = originalError;
+  }
   assert.equal(providerCalls, 0);
+  assert.deepEqual(logged, [["APM AI assistant request failed."]]);
+  assert.equal(JSON.stringify(logged).includes("sensitive upstream detail"), false);
 });
