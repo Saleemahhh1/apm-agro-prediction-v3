@@ -160,6 +160,7 @@ test("treats an exact duplicate registration as idempotent", async () => {
       async createWithEvidence() { createCalled = true; throw new Error("must not create duplicate"); }
     },
     expectedChainId: 97,
+    expectedFactoryAddress: input.factoryAddress,
     expectedTokenAddress: input.tokenAddress
   });
   assert.equal(result.created, false);
