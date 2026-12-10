@@ -24,6 +24,7 @@ function validRegistry() {
     onchainDeadline: Math.floor(cutoff.getTime() / 1000),
     creatorAddress: "0x0000000000000000000000000000000000000003",
     tokenAddress: "0x0000000000000000000000000000000000000004",
+    treasuryAddress: "0x0000000000000000000000000000000000000005",
     feeBps: 200,
     creationTransactionHash: `0x${"a".repeat(64)}`,
     creationBlockNumber: 123,
@@ -51,6 +52,7 @@ test("futures registry schema accepts a complete immutable market binding", () =
   assert.equal(FuturesMarketRegistry.schema.path("settlementMethod").options.immutable, true);
   assert.equal(FuturesMarketRegistry.schema.path("creationBlockHash").options.immutable, true);
   assert.equal(FuturesMarketRegistry.schema.path("marketRuntimeCodeHash").options.immutable, true);
+  assert.equal(FuturesMarketRegistry.schema.path("treasuryAddress").options.immutable, true);
   const uniqueIndex = FuturesMarketRegistry.schema.indexes().find(([keys, options]) =>
     keys.chainId === 1 && keys.factoryAddress === 1 && keys.marketAddress === 1 && options.unique === true
   );
