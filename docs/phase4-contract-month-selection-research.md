@@ -93,3 +93,21 @@ This work is documentation/research only:
 - No provider account, API key, credential, or live data request was created.
 - No merge, production deployment, or main-branch edit was performed.
 - The catalog-only, unavailable, non-tradable state remains mandatory.
+
+
+## 8. Owner decision — deterministic eligible-contract selection (2026-12-10)
+
+The product owner has now approved the following selection policy:
+
+1. APM must obtain the candidate list from a trusted, reviewed **server-side official contract master** for the exact exchange product. A root code or generated month string is never sufficient.
+2. For the market's specified **target exchange trade date**, discard any contract that is not currently confirmed as listed, has an unknown/ambiguous official last-trading date, or has a last-trading date that is **on or before** the target trade date.
+3. From the remaining eligible contracts, APM selects the **nearest eligible listed contract month** according to the official contract master / exchange expiry ordering. The resolver must not choose a contract merely because it is the generic front month.
+4. Persist the exact selected contract identifier, contract month, exchange/product identity, official last-trading date, target trade date, source evidence, retrieval time, and mapping/rule version as immutable market metadata.
+5. If the contract master or expiry evidence is missing, stale, conflicting, or ambiguous, or if no contract satisfies the rule, **block market creation**. Do not guess, synthesize, substitute, or silently fall forward to an unverified month.
+6. This selection happens only at market creation. It does not authorize automatic rollover after creation; the fixed-contract/no-rollover rule remains absolute.
+
+### Expiry-buffer decision remains open
+
+The owner has **not** approved a numerical minimum expiry buffer. The strict date check above is the approved minimum eligibility rule, not a claim that a contract close to expiry is operationally safe. APM must not invent a 5/10/15-day value or treat the absence of a numerical buffer as approval to launch. The minimum buffer, if any, remains a separate product-risk decision and must be reviewed before live market creation/trading is enabled.
+
+This approval supersedes the earlier “Selection basis” and “No eligible contract” items in Section 5. Other open decisions (creation window, source conflict handling beyond fail-closed, and post-creation invalidation/refund behavior) remain open. No resolver or market-creation code is authorized by this documentation decision.
