@@ -105,8 +105,7 @@ export function createFuturesMarketChainReader({
       if (matchingEvents.length !== 1) throw new Error("MARKET_CREATED_EVENT_MISSING_OR_AMBIGUOUS");
       const event = matchingEvents[0];
       const eventCreator = getAddress(event.args.creator);
-      const receiptFrom = getAddress(receipt.from);
-      if (eventCreator !== receiptFrom || eventCreator !== getAddress(creator)) {
+      if (eventCreator !== getAddress(creator)) {
         throw new Error("CREATOR_RECEIPT_MISMATCH");
       }
       if (BigInt(event.args.deadline) !== BigInt(deadline) ||
