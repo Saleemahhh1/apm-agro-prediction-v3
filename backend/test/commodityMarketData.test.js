@@ -13,8 +13,10 @@ const valid = (overrides = {}) => ({
   price: 4200.5,
   timestamp: new Date(now - 15_000).toISOString(),
   mode: "R",
+  contractId: "COMEX-GC-2026-12",
   currency: "USD",
-  contract: "TEST-GOLD-CONTRACT-SYMBOL",
+  unit: "USD per troy ounce",
+  mappingVersion: "gold-contract-map-v1",
   ...overrides
 });
 const validate = (quote = valid(), overrides = {}) => validateCommodityMarketQuote({
@@ -22,6 +24,10 @@ const validate = (quote = valid(), overrides = {}) => validateCommodityMarketQuo
   quote,
   expectedProvider: "Barchart",
   expectedSymbol: "TEST-GOLD-CONTRACT-SYMBOL",
+  expectedContractId: "COMEX-GC-2026-12",
+  expectedCurrency: "USD",
+  expectedUnit: "USD per troy ounce",
+  expectedMappingVersion: "gold-contract-map-v1",
   marketOpen: true,
   now,
   ...overrides
@@ -38,15 +44,36 @@ test("a correctly identified fresh real-time quote is accepted only when exchang
   assert.equal(result.tradable, true);
   assert.equal(result.quote.price, 4200.5);
   assert.equal(result.quote.timestamp, new Date(now - 15_000).toISOString());
+  assert.equal(result.quote.contractId, "COMEX-GC-2026-12");
+  assert.equal(result.quote.currency, "USD");
+  assert.equal(result.quote.unit, "USD per troy ounce");
+  assert.equal(result.quote.mappingVersion, "gold-contract-map-v1");
 });
 
 test("missing provider or contract mapping fails closed", () => {
   assert.equal(validateCommodityMarketQuote({ instrumentId: "gold", quote: valid(), marketOpen: true, now }).reason, "provider_mapping_unverified");
 });
 
-test("wrong provider or instrument symbol is rejected", () => {
+test("wrong provider, symbol, exact contract, currency, unit or mapping version is rejected", () => {
   assert.equal(validate(valid({ provider: "OtherFeed" })).reason, "provider_mismatch");
   assert.equal(validate(valid({ symbol: "UNVERIFIED-TEST-SYMBOL" })).reason, "instrument_mismatch");
+  assert.equal(validate(valid({ contractId: "COMEX-GC-2027-02" })).reason, "contract_identity_mismatch");
+  assert.equal(validate(valid({ currency: "EUR" })).reason, "currency_mismatch");
+  assert.equal(validate(valid({ unit: "USD per kilogram" })).reason, "unit_mismatch");
+  assert.equal(validate(valid({ mappingVersion: "unreviewed-v2" })).reason, "mapping_version_mismatch");
+});
+
+test("missing exact contract metadata or mapping version fails closed", () => {
+  for (const field of ["contractId", "currency", "unit", "mappingVersion"]) {
+    const quote = valid();
+    delete quote[field];
+    const result = validate(quote);
+    assert.equal(result.available, false);
+    assert.equal(result.tradable, false);
+    assert.equal(result.reason, field === "contractId" ? "contract_identity_mismatch" :
+      field === "currency" ? "currency_mismatch" : field === "unit" ? "unit_mismatch" : "mapping_version_mismatch");
+  }
+  assert.equal(validate(valid(), { expectedMappingVersion: undefined }).reason, "provider_mapping_unverified");
 });
 
 test("delayed and end-of-day quotes are never tradable", () => {
