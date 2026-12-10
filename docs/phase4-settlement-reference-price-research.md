@@ -74,14 +74,14 @@ The following safeguards define how that approved principle should be implemente
 - If the official settlement is missing, delayed beyond a defined operational deadline, corrected, disputed, or unavailable under the vendor entitlement, keep the market unresolved/paused and escalate for review. Never invent a replacement value or silently fall back to a different source.
 - Define a documented correction window and dispute process before launch. If the exchange revises a settlement after APM resolution, the policy must specify whether the result is immutable, challengeable, or refundable; this is a product/legal decision and is not determined here.
 
-The **reference-price principle and fixed-contract binding rule are approved**. The operational details below remain pending owner decisions and must not be guessed by implementation. No settlement resolver, automated resolution, or market-creation enablement may be activated until the remaining decisions and separate implementation approval are complete.
+The **reference-price principle, fixed-contract binding rule, and deterministic eligible-month selection policy are approved**. The remaining operational details below remain pending owner decisions and must not be guessed by implementation. No settlement resolver, automated resolution, or market-creation enablement may be activated until the remaining decisions and separate implementation approval are complete.
 
 ## 4. Remaining owner decisions required before resolver implementation
 
 Before a settlement resolver or user-facing market-creation path can be implemented, APM must settle the following remaining decisions:
 
 1. **Market wording and contract binding (partially approved):** The outcome basis is approved as the official daily settlement for a specific named contract month and specified exchange trade date. The owner has also approved **Fixed Contract Month — No Automatic Rollover**: the selected contract is immutable for that market. The exact user-facing question template and the deterministic rule for selecting an eligible listed month / preventing creation too close to expiry still need approval. Avoid vague wording such as “tomorrow's gold price”.
-2. **Contract selection:** The no-rollover principle is approved. The exact eligible-month selection algorithm, expiry cut-off, and handling when no eligible listed month exists remain to be specified and approved.
+2. **Contract selection:** RESOLVED at policy level (owner-approved 2026-12-10). Use a trusted reviewed official contract master; reject candidates with unknown/ambiguous last-trading dates or LTD on/before the target exchange trade date; select the nearest remaining listed contract month by official exchange ordering; freeze the exact contract and evidence immutably; block creation if data is missing, stale, conflicting, ambiguous, or no candidate qualifies. No automatic rollover. The numerical expiry buffer and production-grade authenticated source remain unresolved.
 3. **Settlement publication deadline:** How long after the exchange trade date does APM wait for the final official settlement before keeping the market unresolved and escalating?
 4. **Corrections/disputes:** What happens if the exchange republishes/corrects a settlement after APM has recorded or resolved it?
 5. **Unavailable reference:** Does an unresolved market remain paused pending official publication, or enter a refund path after a defined deadline? The existing contract's refund/claim behavior must be checked against the approved product rule before implementation.
@@ -131,4 +131,30 @@ The product owner has approved the following deterministic rule for choosing the
 
 **No numerical expiry buffer is approved.** The target-date-before-last-trading-date check is a minimum eligibility condition only; it is not evidence that a near-expiry contract is sufficiently safe. Do not invent a buffer or treat this decision as permission to enable live creation/trading. A separately reviewed expiry-risk decision remains an activation gate.
 
-This approval resolves the earlier open selection-basis and no-eligible-contract questions in Sections 4 and 6. Publication deadlines, correction/dispute policy, unavailable-reference/refund behavior, evidence/authority, creation window, trusted data sources, and separate implementation authorization remain open.
+This approval resolves the earlier open selection-basis and no-eligible-contract questions. Publication deadlines, correction/dispute policy, unavailable-reference/refund behavior, evidence/authority, creation window, trusted data sources, numerical expiry buffer, and separate implementation authorization remain open.
+
+
+## 8. Controlled settlement operations — proposed safe defaults, not yet approved
+
+The following defaults are recommended for owner review. They are deliberately **not** treated as approved product policy and must not be implemented as live resolution behavior until the owner confirms them and the relevant contract path is tested.
+
+1. **Publication timing:** accept only the exchange's official daily settlement for the frozen contract and exchange trade date. Wait for the provider/exchange to mark the value final under its documented publication semantics. If no final value is available, leave the market unresolved and paused; do not substitute a last trade, spot price, delayed quote, or another contract. A numeric deadline must come from a verified source SLA and an owner-approved escalation rule, not an invented timer.
+2. **Corrections before resolution:** retain every observed version as append-only evidence. Use only the latest official value explicitly marked final at the time of authorized resolution; preserve the earlier value, publication/correction timestamps, source identifiers, and reason for change.
+3. **Corrections after on-chain resolution:** never silently overwrite the evidence or automatically reverse/re-resolve an on-chain result. Escalate for documented admin/legal review under an owner-approved dispute policy. Any challenge/refund mechanism requires separate contract review and tests.
+4. **Unavailable reference:** keep the market unresolved and block new staking. Do not automatically refund or switch to a fallback source until the owner approves the exact timeout/refund rule and the existing contract's refund mode is proven compatible. Claims/refunds for already valid outcomes must remain available.
+5. **Evidence package:** retain the immutable market contract ID/month, exchange/product, target trade date, official source/product identifier, settlement value/currency/unit, final/corrected status, publication timestamp, retrieval timestamp, provider response/version reference, mapping/rule version, and a tamper-evident evidence digest. Do not store API secrets or expose raw credential-bearing responses.
+6. **Authority:** an authorized reviewer verifies the official evidence; only the existing authorized owner/resolver wallet submits the on-chain resolution. AI may organize or summarize evidence but must not decide or submit resolution.
+7. **Expiry risk:** no numeric buffer is approved. Until a per-product buffer or an explicitly approved alternative risk control is selected, contract creation remains blocked even when the candidate passes the strict LTD-after-target-date check.
+
+### Owner decisions still required
+
+- Exact market wording and target trade-date definition.
+- Per-product expiry buffer or an explicitly approved alternative risk control.
+- Official settlement source/identifier and final-publication SLA for each product.
+- Escalation deadline if the final settlement is unavailable.
+- Pre- and post-resolution correction/dispute treatment.
+- Whether/when an unavailable market enters a refund path, and confirmation that the existing contract supports it safely.
+- Authorized reviewer roles and evidence retention period.
+- Market creation window and post-creation invalidation/cancellation procedure.
+
+Until these decisions, trusted source authentication, data rights, and implementation approval are complete, the futures catalog remains read-only, unavailable, and non-tradable.
