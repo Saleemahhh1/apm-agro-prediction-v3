@@ -56,6 +56,7 @@ export default function RegionalCommodityPrices({ profile }) {
 
       {loading && !data ? <p className="mt-5 text-sm text-white/50">Loading verified market observations…</p> : null}
       {error && <p role="alert" className="mt-4 rounded-lg border border-red-400/25 bg-red-500/10 p-3 text-xs text-red-100">{error}</p>}
+      {data?.stale === true && <p role="status" className="mt-4 rounded-lg border border-apmGold/30 bg-apmGold/10 p-3 text-xs leading-5 text-apmGold">The latest FAO refresh failed. The prices below come from previously cached observations, not a successful new refresh. Check each observation date before relying on it.</p>}
       {!profile?.country && <p className="mt-4 text-sm text-white/50">Add your country to your APM profile to view regional market prices.</p>}
 
       {data && (
@@ -64,13 +65,14 @@ export default function RegionalCommodityPrices({ profile }) {
             {data.commodities?.map(item => {
               const scopedRecords = scope === "country" ? item.countrywideRecords : hasState ? item.records : [];
               const record = scopedRecords?.[0];
-              const stale = record && isOld(record.date);
+              const stale = record && (data.stale === true || isOld(record.date));
+              const cacheStale = record && data.stale === true;
               const scopedMessage = scope === "country" ? item.countrywideMessage : item.stateMessage;
               return (
                 <article key={item.id} className="rounded-xl border border-white/10 bg-black/20 p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-bold text-white">{item.label}</h3>
-                    <span className={`rounded-full px-2 py-1 text-[9px] font-semibold ${record ? (stale ? "bg-apmGold/10 text-apmGold" : "bg-apmGreen/10 text-apmGreen") : "bg-white/5 text-white/40"}`}>{record ? (stale ? "Older data" : "Available") : "No feed"}</span>
+                    <span className={`rounded-full px-2 py-1 text-[9px] font-semibold ${record ? (stale ? "bg-apmGold/10 text-apmGold" : "bg-apmGreen/10 text-apmGreen") : "bg-white/5 text-white/40"}`}>{record ? (cacheStale ? "Stale cache" : stale ? "Older data" : "Available") : "No feed"}</span>
                   </div>
                   {record ? (
                     <>
@@ -104,7 +106,7 @@ export default function RegionalCommodityPrices({ profile }) {
             <span>Currency conversion: {({complete:"All source currencies converted",partial:"Some currencies converted; original prices retained where unavailable",unavailable:"FX service unavailable; showing original source prices",not_applicable:"No conversion needed"})[data.fxStatus] || "Conversion status unavailable"}</span>
             <span>Source: FAO GIEWS Food Price Monitoring and Analysis (FPMA)</span>
             <a href={data.sourceUrl} target="_blank" rel="noreferrer" className="text-apmGreen hover:underline">View source data ↗</a>
-            <span>Latest observation: {data.updatedAt || "Not available"} · {data.cached ? "Cached" : "Retrieved now"}</span>
+            <span>Latest observation: {data.updatedAt || "Not available"} · {data.stale ? "Stale cache · refresh failed" : data.cached ? "Cached" : "Retrieved now"}</span>
           </div>
           <p className="mt-2 text-[10px] leading-4 text-white/35">These are the latest published market observations, not guaranteed live quotes. Countrywide view lists markets catalogued for the selected country; it is not an estimated national average. State view includes only series explicitly tagged with the selected administrative unit, so another state's price is never substituted. Prices may be weekly or monthly and can differ by market, grade and unit. Currency conversion uses daily reference exchange rates, not live trading quotes. Fertilizer remains unavailable until a verified local source is connected.</p>
         </>
