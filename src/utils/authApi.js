@@ -46,6 +46,7 @@ export const authApi = {
   regionalCommodityPrices: ({ refresh = false } = {}) => request(`/api/commodities/regional${refresh ? "?refresh=1" : ""}`),
   globalCommodityPrices: ({ refresh = false } = {}) => request(`/api/commodities/global${refresh ? "?refresh=1" : ""}`),
   futuresCatalog: () => request("/api/futures/catalog"),
+  askAi: question => request("/api/ai/chat", { method: "POST", body: JSON.stringify({ question }) }),
   getWatchlist: () => request("/api/auth/watchlist"),
   getLeaderboard: () => request("/api/leaderboard"),
   updateWatchlist: items => request("/api/auth/watchlist", { method: "PUT", body: JSON.stringify({ items }) }),

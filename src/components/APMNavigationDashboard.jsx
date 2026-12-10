@@ -291,7 +291,7 @@ export default function APMNavigationDashboard({ account, profile, onProfileUpda
     if (active === "regional") return <RegionalCommodityPrices profile={profile} />;
     if (active === "global") return <GlobalCommodityPrices />;
     if (active === "futures") return <FuturesMarkets />;
-    if (active === "ai") return <><AIHelper address={account} /><p className="mt-3 text-[11px] text-apmGold/70">AI response service is not connected to the production backend yet; the current assistant component is a UI placeholder.</p></>;
+    if (active === "ai") return <AIHelper />;
     if (active === "watchlist") return <WatchlistPanel account={account || profile?.email} markets={markets} />;
     if (active === "leaderboard") return <LeaderboardPanel account={account} profile={profile} />;
     if (active === "explorer") return <ExplorerPanel />;

@@ -11,6 +11,7 @@ import marketRoutes from "./routes/market.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import commodityRoutes from "./routes/commodities.js";
 import futuresRoutes from "./routes/futures.js";
+import aiRoutes from "./routes/ai.js";
 import { startLeaderboardIndexer } from "./services/leaderboardIndexer.js";
 
 const app = express();
@@ -79,6 +80,7 @@ app.use("/api/market", rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeade
 app.use("/api/leaderboard", leaderboardRoutes);
 app.use("/api/commodities", rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false }), commodityRoutes);
 app.use("/api/futures", rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false }), futuresRoutes);
+app.use("/api/ai", rateLimit({ windowMs: 10 * 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false, message: { message: "Too many AI requests. Please wait before trying again." } }), aiRoutes);
 
 const authActionLimiter = (windowMs, limit) => rateLimit({
   windowMs,
