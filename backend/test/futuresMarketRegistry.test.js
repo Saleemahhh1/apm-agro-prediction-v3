@@ -137,7 +137,8 @@ test("does not overwrite a conflicting registry identity", async () => {
     chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
     tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
-    resolved: false, creationTransactionHash: input.creationTransactionHash
+    resolved: false, creationTransactionHash: input.creationTransactionHash,
+    ...chainMetadata()
   };
   await assert.rejects(() => registerExistingFuturesMarket({
     input, chainReader: { async readMarketIdentity() { return identity; } },
@@ -180,7 +181,7 @@ test("treats an exact duplicate registration as idempotent", async () => {
 
 test("rejects duplicate market identity if any frozen commercial or evidence field differs", async () => {
   const input = base();
-  const normalized = validateFuturesRegistryInput(input);
+  const normalized = { ...validateFuturesRegistryInput(input), ...chainMetadata(), status: "REGISTERED_DORMANT" };
   const identity = {
     chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
