@@ -40,3 +40,26 @@ Before a pause-submission worker can be enabled, separate gates remain mandatory
 - Added a unit test for the failure-update filter and invalid fencing/clock inputs.
 - This does not introduce a worker, signer, provider integration, transaction sender or production index migration.
 - The backend outbox is a safety foundation only. Unlimited lease reclaim is not an approved retry strategy and remains an explicit activation blocker.
+
+## Bounded retry and dead-letter policy — implementation status
+
+The isolated outbox now defines a conservative retry envelope for pause actions:
+
+- Maximum automatic claim attempts: **5**.
+- Retryable failures return to QUEUED only while attempts remain.
+- Exponential backoff starts at 30 seconds and is capped at 15 minutes.
+- Non-retryable failures become terminal FAILED.
+- A retryable failure at the attempt limit becomes DEAD_LETTER.
+- Expired leases at/above the attempt limit are moved to DEAD_LETTER by the explicit deadLetterExhaustedPauseActions maintenance function.
+- Claims exclude exhausted records and respect nextAttemptAt.
+- Dead-letter records require human review; no automatic replay or resume is provided.
+
+The retry transition is unit-tested. Database-level concurrency, index migration, maintenance scheduling, alerting and operator review workflow still require integration tests and operational ownership. The maintenance function is not registered or scheduled by the application.
+
+## Broadcast / database-write recovery — activation blocker
+
+A future signer must not broadcast first and only then attempt to persist the transaction hash. The safe design must persist a durable transaction intent (including chain, factory, market, nonce, deterministic transaction hash, action ID and fencing token) before broadcast. The signer must then broadcast the exact same signed transaction on retry, never construct a second transaction merely because the first RPC response timed out.
+
+Signed raw transactions are bearer capabilities and must not be stored in plaintext or ordinary logs. If exact rebroadcast is required, signed payload custody must be encrypted under an approved KMS/HSM-backed mechanism with strict access controls and retention. If that custody, nonce coordination, transaction replacement policy, and crash-recovery state machine are not implemented and tested, automatic broadcasting remains disabled. A read-only reconciler can discover a known hash but cannot recover a hash that was never durably recorded.
+
+No signer, transaction sender, raw transaction storage, worker, scheduler, RPC credential or deployment was added by this change.
