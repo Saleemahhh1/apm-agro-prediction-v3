@@ -158,3 +158,34 @@ The following defaults are recommended for owner review. They are deliberately *
 - Market creation window and post-creation invalidation/cancellation procedure.
 
 Until these decisions, trusted source authentication, data rights, and implementation approval are complete, the futures catalog remains read-only, unavailable, and non-tradable.
+
+
+## 9. Official settlement publication and Barchart API capability review (2026-12-10)
+
+### CME/COMEX/NYMEX settlement publication
+
+CME defines daily settlement prices as fair market values determined during the product's settlement period; these are not synonymous with the last trade or generic daily close. CME's settlement access FAQ states that website settlement publication is delayed until midnight Central Time, while licensed real-time channels (MDP 3.0 / Google Pub/Sub) deliver settlement values at or near initial dissemination. CME also identifies DataMine end-of-market files as another delivery path. Therefore an APM operational deadline must be based on the actual licensed delivery channel and its documented SLA, not on the public website's display time or an assumed fixed time.
+
+The official Gold daily settlement procedure uses a defined product settlement window and active-month methodology. APM must request the settlement for the exact immutable contract month bound to the market, not infer the contract from the active/nearby root at retrieval time. For GC, the published procedure describes 13:29–13:30 ET for the active month; this is an example of product-specific methodology, not a universal settlement time for SI or CL.
+
+### Barchart API field-level findings
+
+Public Barchart OnDemand documentation now confirms:
+- getQuote supports futures root notation for active/nearby contracts and exposes mode (real-time/delayed/end-of-day), lastPrice, tradeTimestamp, tradeDate, and a settlement field. The last-trade fields must not be mistaken for the settlement field.
+- getQuoteEod exposes an explicit settlement field described as the settlement price determined by the exchange, plus date, month, year, exchange, and datasource fields. This appears to be a potential API candidate for the APM's daily settlement reference, subject to actual per-product field availability and the exact fixed-contract symbol.
+- getHistory daily bars expose OHLC/close; the public schema does not label close as the exchange settlement. Its FAQ says interval-based intraday queries may omit the settlement/close at the end of the session. Do not use generic close as a substitute for settlement.
+- Barchart's getFuturesByExchange FAQ says intraday results may be delayed by up to 20 minutes due to caching; it is not sufficient proof of real-time eligibility.
+
+Critical limitation: public API documentation is not an entitlement, a contract-specific sample, a finality guarantee, or permission to display/use the data in APM. Barchart's Master Terms say the executed Order Form controls the licensed service and restrict redistribution unless expressly authorized. CME's Information License Agreement restricts third-party redistribution and use of exchange information in the creation/settlement/maintenance of financial or derivative products unless the appropriate separate written license is obtained. ICE likewise requires a Public Display Agreement for public display and an Exchange Vendor Agreement for data redistribution. APM's intended prediction-market/reference-price use must be explicitly described to Barchart and the exchanges and expressly permitted in writing.
+
+### Required vendor confirmation before selecting an API
+
+Obtain written, APM-specific answers for each of GC, SI, CL and BRN:
+1. Does the APM subscription include the exact product and exact named contract month, and what is the immutable provider symbol / exchange instrument ID?
+2. Does getQuoteEod.settlement or getQuote.settlement provide the official exchange-published settlement for that exact contract and exchange trade date, including the corrected/final value? What is the field's publication/update/correction behavior?
+3. Is a preliminary/provisional flag exposed? If not, what authoritative signal identifies final settlement and subsequent corrections?
+4. Are the fields licensed for public display, storage, use as a reference price in a prediction market, and on-chain resolution? Are redistribution, historical retention, derived use, automated pause/resume and settlement use covered?
+5. Which exchange fees, subscriber/device counts, public display fees, non-display fees, derived-data permissions, and additional agreements apply?
+6. What are the rate limits, outage SLA, timestamp semantics, and exact contract mapping/rollover behavior?
+
+Until the written answers and actual licensed test responses are reviewed, neither Barchart getQuote nor getQuoteEod is approved for production. In particular, do not call a generic live quote to resolve a market. The catalog remains unavailable and non-tradable.
