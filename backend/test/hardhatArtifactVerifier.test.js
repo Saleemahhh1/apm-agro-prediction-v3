@@ -98,6 +98,7 @@ function pinnedFixture() {
   return {
     provenance: {
       sourceCommit: "a".repeat(40),
+      artifactBundleSha256: "9".repeat(64),
       compilerVersion: "0.8.20",
       hardhatVersion: "2.30.0",
       buildInfoSha256: "b".repeat(64),
