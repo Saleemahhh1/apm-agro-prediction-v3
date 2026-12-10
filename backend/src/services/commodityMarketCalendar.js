@@ -58,6 +58,24 @@ export function validateCommodityMarketSession({
   const sessionOpenAt = timestamp(calendar.sessionOpenAt);
   const sessionCloseAt = timestamp(calendar.sessionCloseAt);
   if (!fetchedAt || !sessionOpenAt || !sessionCloseAt) return unavailable("calendar_timestamp_invalid");
+  // The exchange adapter must explicitly provide every intraday break. Without
+  // this field, a broad session window could incorrectly allow trading during
+  // a daily maintenance break.
+  if (!Array.isArray(calendar.breaks)) return unavailable("calendar_breaks_unverified");
+  const breaks = calendar.breaks.map(item => ({
+    openAt: timestamp(item?.openAt),
+    closeAt: timestamp(item?.closeAt)
+  }));
+  if (breaks.some(item => !item.openAt || !item.closeAt || item.closeAt <= item.openAt ||
+      item.openAt < sessionOpenAt || item.closeAt > sessionCloseAt)) {
+    return unavailable("calendar_break_invalid");
+  }
+  breaks.sort((a, b) => a.openAt - b.openAt);
+  for (let index = 1; index < breaks.length; index += 1) {
+    if (breaks[index].openAt < breaks[index - 1].closeAt) {
+      return unavailable("calendar_break_overlap");
+    }
+  }
   if (!Number.isFinite(now) || !Number.isFinite(maxCalendarAgeMs) || maxCalendarAgeMs <= 0) {
     return unavailable("invalid_validation_clock");
   }
@@ -68,6 +86,7 @@ export function validateCommodityMarketSession({
   if (sessionCloseAt <= sessionOpenAt) return unavailable("calendar_session_invalid");
   if (calendar.status !== "OPEN") return unavailable("exchange_not_open");
   if (now < sessionOpenAt || now >= sessionCloseAt) return unavailable("outside_exchange_session");
+  if (breaks.some(item => now >= item.openAt && now < item.closeAt)) return unavailable("exchange_session_break");
   if (isNigeriaWeekend(now)) return unavailable("nigeria_weekend_restriction");
 
   return {
