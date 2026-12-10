@@ -110,7 +110,8 @@ test("blocks creator, token, fee, deadline and resolved-state mismatches", async
   const identity = {
     chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
-    tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
+    tokenAddress: input.tokenAddress, treasuryAddress: input.treasuryAddress,
+    factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
     resolved: false, creationTransactionHash: input.creationTransactionHash,
     ...chainMetadata()
   };
@@ -138,7 +139,8 @@ test("does not overwrite a conflicting registry identity", async () => {
   const identity = {
     chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
-    tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
+    tokenAddress: input.tokenAddress, treasuryAddress: input.treasuryAddress,
+    factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
     resolved: false, creationTransactionHash: input.creationTransactionHash,
     ...chainMetadata()
   };
@@ -188,7 +190,8 @@ test("rejects duplicate market identity if any frozen commercial or evidence fie
   const identity = {
     chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
-    tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress,
+    tokenAddress: input.tokenAddress, treasuryAddress: input.treasuryAddress,
+    factoryTokenAddress: input.tokenAddress,
     deadline: input.onchainDeadline, feeBps: input.feeBps,
     resolved: false, creationTransactionHash: input.creationTransactionHash,
     ...chainMetadata()
@@ -229,7 +232,8 @@ test("blocks registration when canonical creation or runtime bytecode evidence i
   const identity = {
     chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
-    tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress,
+    tokenAddress: input.tokenAddress, treasuryAddress: input.treasuryAddress,
+    factoryTokenAddress: input.tokenAddress,
     deadline: input.onchainDeadline, feeBps: input.feeBps,
     resolved: false, creationTransactionHash: input.creationTransactionHash,
     ...chainMetadata()
