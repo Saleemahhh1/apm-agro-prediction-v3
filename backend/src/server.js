@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
-import rateLimit from "express-rate-limit";
+import { createAiRateLimiter } from "./middleware/aiRateLimit.js";
 import { connectDatabase } from "./config/db.js";
 import authRoutes from "./routes/auth.js";
 import marketRoutes from "./routes/market.js";
@@ -80,7 +80,7 @@ app.use("/api/market", rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeade
 app.use("/api/leaderboard", leaderboardRoutes);
 app.use("/api/commodities", rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false }), commodityRoutes);
 app.use("/api/futures", rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false }), futuresRoutes);
-app.use("/api/ai", rateLimit({ windowMs: 10 * 60 * 1000, limit: 12, standardHeaders: "draft-7", legacyHeaders: false, message: { message: "Too many AI requests. Please wait before trying again." } }), aiRoutes);
+app.use("/api/ai", createAiRateLimiter(), aiRoutes);
 
 const authActionLimiter = (windowMs, limit) => rateLimit({
   windowMs,
