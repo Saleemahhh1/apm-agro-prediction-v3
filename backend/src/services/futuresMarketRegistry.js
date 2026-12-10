@@ -166,6 +166,7 @@ export async function registerExistingFuturesMarket({
   chainReader,
   registryRepository,
   expectedChainId,
+  expectedFactoryAddress,
   expectedTokenAddress
 } = {}) {
   if (!chainReader || typeof chainReader.readMarketIdentity !== "function") {
@@ -181,6 +182,9 @@ export async function registerExistingFuturesMarket({
   const record = validateFuturesRegistryInput(input);
   if (!Number.isSafeInteger(record.chainId) || record.chainId !== expectedChainId) {
     throw new Error("CHAIN_ID_MISMATCH");
+  }
+  if (record.factoryAddress !== address(expectedFactoryAddress, "expectedFactoryAddress")) {
+    throw new Error("FACTORY_CONFIGURATION_MISMATCH");
   }
   if (record.tokenAddress !== address(expectedTokenAddress, "expectedTokenAddress")) {
     throw new Error("TOKEN_CONFIGURATION_MISMATCH");
