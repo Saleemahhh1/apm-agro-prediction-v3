@@ -359,7 +359,7 @@ test("countrywide markets select the five newest observations across the full co
   }));
   const dates = [
     ...Array.from({length:12},(_,index)=>`2026-11-${String(index+1).padStart(2,"0")}`),
-    "2026-12-10","2026-12-11","2026-12-12"
+    "2026-12-09","2026-12-10","2026-12-11","2026-12-12"
   ];
   const fetchImpl = async url => {
     const parsed = new URL(url);
@@ -376,12 +376,17 @@ test("countrywide markets select the five newest observations across the full co
     throw new Error("Unexpected FPMA endpoint");
   };
 
-  const result = await getRegionalCommodityPrices({country:"Nigeria",fetchImpl});
+  const result = await getRegionalCommodityPrices({
+    country:"Nigeria",
+    fetchImpl,
+    now:() => new Date("2026-12-11T12:00:00.000Z")
+  });
   const rice = result.commodities.find(item=>item.id==="rice");
   assert.equal(rice.countrywideRecords.length,5);
   assert.deepEqual(rice.countrywideRecords.map(item=>item.date),[
-    "2026-12-12","2026-12-11","2026-12-10","2026-11-12","2026-11-11"
+    "2026-12-11","2026-12-10","2026-11-12","2026-11-11","2026-11-10"
   ]);
+  assert.equal(rice.countrywideRecords.some(item=>item.date > "2026-12-11"),false);
   assert.deepEqual(rice.records.map(item=>item.market),rice.countrywideRecords.map(item=>item.market));
 });
 
@@ -414,4 +419,62 @@ test("state matching reads explicit administrative units from FPMA price datapoi
   assert.deepEqual(rice.records.map(item=>item.market),["Gombe Main Market"]);
   assert.equal(rice.records[0].administrativeArea,"Gombe");
   assert.equal(rice.countrywideRecords.length,2);
+});
+
+test("regional adapter rejects future-dated and malformed observations", async () => {
+  const fetchImpl = async url => {
+    const parsed = new URL(url);
+    if(parsed.pathname.endsWith("/FpmaSerieDomestic/")) {
+      return {ok:true,json:async()=>({results:[{
+        uuid:"rice-date-check",iso3_country_code:"NGA",commodity:"Rice",
+        price_type:"RETAIL",market:"Kano",currency:"NGN",measure_unit_label:"kg",
+        periodicity:[{period:"monthly"}],source_name:"National Statistics Office"
+      }]})};
+    }
+    if(parsed.pathname.endsWith("/FpmaSeriePrice/")) {
+      return {ok:true,json:async()=>({results:[{uuid:"rice-date-check",datapoints:[
+        {date:"2026-12-10",price_value:100},
+        {date:"2026-12-12",price_value:999},
+        {date:"2026-02-30",price_value:888}
+      ]}]})};
+    }
+    throw new Error("Unexpected FPMA endpoint");
+  };
+  const result = await getRegionalCommodityPrices({
+    country:"Nigeria",fetchImpl,now:() => new Date("2026-12-11T12:00:00.000Z")
+  });
+  const rice = result.commodities.find(item=>item.id==="rice");
+  assert.equal(rice.records.length,1);
+  assert.equal(rice.records[0].price,100);
+  assert.equal(rice.records[0].date,"2026-12-10");
+  assert.equal(rice.records[0].source,"National Statistics Office");
+  assert.deepEqual(rice.records[0].history,[{date:"2026-12-10",price:100}]);
+});
+
+test("global adapter excludes future-dated and malformed observations", async () => {
+  const fetchImpl = async url => {
+    const parsed = new URL(url);
+    if(parsed.pathname.endsWith("/FpmaSerieInternational/")) {
+      return {ok:true,json:async()=>({results:[{
+        uuid:"global-rice-date-check",commodity:"Rice",currency:"USD",
+        market:"Export",measure_unit_label:"tonne",periodicity:[{period:"monthly"}]
+      }]})};
+    }
+    if(parsed.pathname.endsWith("/FpmaSeriePrice/")) {
+      return {ok:true,json:async()=>({results:[{uuid:"global-rice-date-check",datapoints:[
+        {date:"2026-12-10",price_value:100,price_value_dollar:100},
+        {date:"2026-12-12",price_value:999,price_value_dollar:999},
+        {date:"2026-02-30",price_value:888,price_value_dollar:888}
+      ]}]})};
+    }
+    throw new Error("Unexpected FPMA endpoint");
+  };
+  const result = await getGlobalCommodityPrices({
+    fetchImpl,now:() => new Date("2026-12-11T12:00:00.000Z")
+  });
+  const rice = result.commodities.find(item=>item.id==="rice");
+  assert.equal(rice.records.length,1);
+  assert.equal(rice.records[0].date,"2026-12-10");
+  assert.equal(rice.records[0].priceUSD,100);
+  assert.deepEqual(rice.records[0].history,[{date:"2026-12-10",priceUSD:100}]);
 });
