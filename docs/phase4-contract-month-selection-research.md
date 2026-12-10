@@ -48,13 +48,13 @@ ICE's product specification states the contract-month expiry rule and its holida
 
 The current product page identifies the instrument as NYMEX WTI CL and exposes CME's interactive expiration calendar. The historical fact card contains a detailed expiry formula, but its age means the production implementation must reconcile it against current exchange rules, current expiration dates, and any later rule amendments before relying on it.
 
-## 4. Safe candidate framework — not yet approved
+## 4. Initial candidate framework — superseded by owner approval in Section 8
 
 A future server-side contract resolver should be based on the following controls:
 
 1. **Exchange-listed contract master only.** Retrieve exact listed contract identifiers and contract months from a trusted, reviewed exchange/provider source. Never synthesize a contract from a root code alone, accept a browser-supplied provider symbol, or infer listing availability from a generic month pattern.
 2. **Official expiry date per contract.** Store the official last-trading/termination date, exchange business-day calendar, source identifier, effective date, retrieval time, and mapping/rule version with the contract record.
-3. **Target-date eligibility.** A candidate contract must be listed and its official last-trading date must be checked against the market's intended exchange trade date and settlement process. The exact strictness of this comparison and any minimum buffer remain owner decisions.
+3. **Target-date eligibility.** The owner-approved minimum rule rejects a candidate when its official last-trading date is unknown/ambiguous or on/before the target exchange trade date. A numerical expiry buffer remains a separate unresolved risk decision.
 4. **Immutable binding.** At market creation, persist the exact contract identifier, month, exchange, product code, expiry date, settlement source, currency, unit, tick precision, and mapping version. Never roll or substitute after creation.
 5. **Fail closed.** If the source is missing/stale, the month is not listed, expiry is ambiguous, calendars disagree, or no eligible contract exists, refuse creation and leave the futures catalog unavailable. Do not silently choose the next month.
 6. **Human review for exceptional cases.** An authorized operator must review any exception; an automated resolver must not invent an alternative contract.
@@ -81,7 +81,7 @@ The following remain mandatory:
 - Verifiable authenticity and provenance for the source payload; HTTPS hostname checks alone are not authentication.
 - Exact provider symbol and contract-month mapping for each listed contract, confirmed against the vendor entitlement.
 - Written rights for APM's public display, prediction-market/reference-price use, storage and settlement use.
-- Owner approval of the selection algorithm, minimum buffer, creation window, and invalidation/refund behavior.
+- The selection algorithm is owner-approved in Section 8. Numerical expiry buffer, creation window, and invalidation/refund behavior remain open.
 - Separate implementation approval and tests before any market-creation path is added.
 
 Until these gates are met, do not add provider calls, contract-month resolver code, futures market creation, automated pause/resume, settlement resolution, or smart-contract changes.
@@ -141,3 +141,12 @@ A further review of current official exchange pages and rulebook material confir
 These official references establish product identity, listing patterns, published termination rules, and that exchange-published per-contract expiry dates exist. They do not by themselves provide APM with an authenticated, licensed, production-ready contract-master feed. Before code consumes these records, APM must establish a trusted retrieval/authentication method, update/version detection, effective-date handling, and permission to use/store the data. The WTI rulebook PDF must also be checked against the latest effective NYMEX rulebook revision and the official per-contract calendar before production logic is implemented. If any source cannot be verified or sources disagree, fail closed and block market creation.
 
 No numerical expiry buffer is approved. No source code, provider integration, market-creation route, smart contract, FAO/FPMA, FX, BNB/APM, auth, wallet, merge, or deployment is changed by this research addendum.
+
+
+## 9. Official-source rulebook cross-check and implementation boundary
+
+The current official NYMEX Rulebook index lists Chapter 200 (Light Sweet Crude Oil Futures). Rule 200102.F in the linked Chapter 200 PDF states the CL termination rule, including the non-business-day adjustment. The rule text is useful for understanding the product rule, but the PDF surfaced by the public index carries an old copyright notice; therefore APM must not treat that PDF alone as proof of the latest effective revision. Before production logic is built, compare the rule against the latest effective Chapter 200 publication and the official per-contract CME expiration-calendar record. If the rulebook revision and per-contract calendar cannot be reconciled, fail closed.
+
+Official current navigation: https://www.cmegroup.com/rulebook/NYMEX/ . Official per-contract calendar: https://www.cmegroup.com/tools-information/calendars/expiration-calendar.html . The calendar supports product/code and Last Trade Date filtering. Neither public page alone establishes an authenticated, licensed machine-readable contract-master feed for APM.
+
+No formula-based expiry calculator should be implemented for any of the four instruments in this phase. The approved selection service must consume verified per-contract official expiry records; it must not synthesize listings or dates from generic monthly patterns.
