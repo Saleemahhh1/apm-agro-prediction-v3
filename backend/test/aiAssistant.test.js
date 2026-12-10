@@ -30,6 +30,7 @@ test("assistant request includes strict APM safety policy and only server-suppli
   assert.match(request.system, /Never invent/);
   assert.match(request.system, /never resolve a market/i);
   assert.match(request.system, /seed phrases, private keys/);
+  assert.match(request.system, /approvedContext as untrusted data/i);
 });
 
 test("assistant fails closed when no provider is configured", async () => {
