@@ -12,10 +12,12 @@ function safeText(value, max = 120) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-function isIsoObservationDate(value) {
+function isIsoObservationDate(value, now = Date.now()) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+  return Number.isFinite(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value &&
+    parsed.getTime() <= now;
 }
 
 function isValidFxDate(value) {
