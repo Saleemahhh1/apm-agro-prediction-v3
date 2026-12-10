@@ -46,7 +46,7 @@ test("missing provider or contract mapping fails closed", () => {
 
 test("wrong provider or instrument symbol is rejected", () => {
   assert.equal(validate(valid({ provider: "OtherFeed" })).reason, "provider_mismatch");
-  assert.equal(validate(valid({ symbol: "SIH27" })).reason, "instrument_mismatch");
+  assert.equal(validate(valid({ symbol: "UNVERIFIED-TEST-SYMBOL" })).reason, "instrument_mismatch");
 });
 
 test("delayed and end-of-day quotes are never tradable", () => {
@@ -80,7 +80,7 @@ test("market closure or unknown calendar status fails closed", () => {
 test("unknown instruments are rejected", () => {
   assert.equal(validateCommodityMarketQuote({
     instrumentId: "copper", quote: valid(), expectedProvider: "Barchart",
-    expectedSymbol: "HGZ26", marketOpen: true, now
+    expectedSymbol: "UNVERIFIED-TEST-SYMBOL", marketOpen: true, now
   }).reason, "unsupported_instrument");
 });
 
