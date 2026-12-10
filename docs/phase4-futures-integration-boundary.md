@@ -102,3 +102,11 @@ The product owner explicitly approved this lifecycle rule for every futures pred
 7. No live implementation is authorized by this policy update alone. Keep the futures catalog read-only, unavailable, and non-tradable until the provider/data rights, authenticated product-specific calendar, expiry-risk control, remaining operational policies, and separate implementation approval are satisfied.
 
 This rule is product-specific and exchange-timezone-aware. It must account for DST, holidays, early closes, and exchange schedule revisions. APM's independent Nigeria weekend restriction remains in force.
+
+
+
+## Expiry-risk activation gate (2026-12-10)
+
+The contract selector's official-LTD-after-target-date check is a minimum eligibility condition only. It is not an adequate expiry-risk policy by itself. CME/ICE product rules define product-specific termination dates, not a universal APM buffer. APM must not hardcode a generic calendar-day buffer or infer a safe threshold from exchange expiry formulas.
+
+Before live market creation is authorized, the owner must approve a measurable product-specific buffer or equivalent risk control, supported by trusted per-contract LTD data and (if liquidity is part of the control) licensed exact-contract volume/open-interest evidence. Potential designs are documented in phase4-contract-month-selection-research.md; none is approved or implemented. Until then, market creation and trading remain blocked and the futures catalog remains read-only/unavailable/non-tradable.
