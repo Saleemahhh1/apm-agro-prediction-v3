@@ -87,18 +87,20 @@ Findings:
 
 Do not hard-code a generic exchange timetable. Obtain and verify the official product-specific calendar source for each approved product before activation.
 
-## 6. Settlement/reference-price policy — BLOCKED pending product decision
+## 6. Settlement/reference-price policy — CORE PRINCIPLE APPROVED; OPERATIONAL RULES BLOCKED
 
 Official ICE Brent specifications describe a daily settlement as a weighted average during a designated two-minute period, and a final-contract cash-settlement option against the ICE Brent Index. These are not interchangeable with a live last-traded quote.
 
-Before any APM market can be created, the product owner must approve, per instrument:
-- The exact reference value (for example, a named exchange settlement or a precisely defined provider quote).
-- The source and publication timestamp.
-- The observation/market-close date and timezone.
-- What happens when the official settlement is not published, corrected, or unavailable.
-- The resolution evidence retained for admin review and on-chain resolution.
+On 2026-12-10, the product owner approved the core reference-price rule: use the official exchange-published daily settlement for a specific named futures contract month and a specified exchange trade date — not last trade, generic live quote, spot price, or delayed quote.
 
-AI must not resolve a market. Authorized admin/owner review and transaction submission remain required.
+The following operational decisions remain open before any APM market can be created or resolved:
+- Exact user-facing market wording and per-instrument contract-month selection / expiry cut-off rule.
+- Official source identifier and publication/finalization deadline for each instrument.
+- What happens when the official settlement is not published, corrected, disputed, or unavailable.
+- The correction/dispute window and whether post-resolution exchange corrections can affect a resolved APM market.
+- The exact resolution evidence retained for admin review and on-chain resolution.
+
+AI must not resolve a market. Authorized admin/owner review and transaction submission remain required. The approved reference principle does not authorize a settlement resolver, provider endpoint, automated resolution, or market-creation enablement.
 
 ## 7. Smart-contract pause/resume boundary — PASS by source inspection; on-chain operational proof pending
 
@@ -140,7 +142,7 @@ A trial key or successful API sample is not proof of data rights.
 | FAO/BNB source separation | PASS by source inspection | Final deployed preview regression still required |
 | Exchange product identity research | PASS | Runtime calendars not approved |
 | Exact active contracts and rollover | BLOCKED | No trading |
-| Settlement/reference-price rules | BLOCKED | No market resolution configuration |
+| Settlement/reference-price principle | PARTIALLY APPROVED | Operational policy and resolver remain blocked |
 | Smart-contract pause guard | PASS by source inspection and CI | Keeper/automation not implemented |
 | Provider legal rights/credentials | BLOCKED | No Barchart integration |
 | Full deployed preview end-to-end regression | PENDING | No release approval |
@@ -152,7 +154,7 @@ The **progression audit is complete**, but Phase 4 is **not production-ready**. 
 
 The next approved work sequence is:
 1. Complete the deployed preview end-to-end regression without touching production.
-2. Finalize the per-instrument reference-price and settlement policy.
+2. Finalize the remaining per-instrument settlement operations: contract-month/expiry selection, publication deadline, corrections/disputes, unavailable-reference/refund behavior, and evidence/authority.
 3. Obtain the exact official calendar feed/authenticity path and contract rollover evidence.
 4. With owner approval, open the APM Barchart account and request written entitlements/licensing.
 5. Implement the provider and calendar adapters on a separate feature branch, with tests and CI, while keeping live trading disabled until all gates pass.
