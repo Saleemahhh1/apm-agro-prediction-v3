@@ -67,7 +67,7 @@ test("AI context excludes invalid, non-positive and undated observations", async
         records: [
           { price: 0, date: "2026-11-01" },
           { price: 100, date: "" },
-          { price: 200, date: "2026-11-02", unit: "kg", source: "FAO GIEWS FPMA" },
+          { price: 200, currency: "NGN", date: "2026-11-02", unit: "kg", source: "FAO GIEWS FPMA" },
           { price: 300, date: "2026-11-03", unit: "kg" }
         ]
       }]
@@ -126,13 +126,13 @@ test("AI context keeps original currency when converted values lack FX provenanc
 
 test("AI context filters invalid dates before applying the per-commodity record cap", async () => {
   const records = [
-    { price: 1, date: "not-a-date", source: "FAO" },
-    { price: 2, date: "2026-02-30", source: "FAO" },
-    { price: 3, date: "2026-03", source: "FAO" },
-    { price: 4, date: "2026-11-01", source: "FAO" },
-    { price: 5, date: "2026-11-02", source: "FAO" },
-    { price: 6, date: "2026-11-03", source: "FAO" },
-    { price: 7, date: "2026-11-04", source: "FAO" }
+    { price: 1, currency: "NGN", date: "not-a-date", source: "FAO" },
+    { price: 2, currency: "NGN", date: "2026-02-30", source: "FAO" },
+    { price: 3, currency: "NGN", date: "2026-03", source: "FAO" },
+    { price: 4, currency: "NGN", date: "2026-11-01", source: "FAO" },
+    { price: 5, currency: "NGN", date: "2026-11-02", source: "FAO" },
+    { price: 6, currency: "NGN", date: "2026-11-03", source: "FAO" },
+    { price: 7, currency: "NGN", date: "2026-11-04", source: "FAO" }
   ];
   const result = await buildApprovedCommodityContext({
     user: { country: "Nigeria", state: "Kano", currencyCode: "NGN" },
