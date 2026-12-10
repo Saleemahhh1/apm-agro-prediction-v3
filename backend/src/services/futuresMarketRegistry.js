@@ -15,7 +15,7 @@ function address(value, field) {
   catch { throw new TypeError(`${field} must be a valid EVM address.`); }
 }
 function validDateOnly(value, field) {
-  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     throw new TypeError(`${field} must be YYYY-MM-DD.`);
   }
   const date = new Date(`${value}T00:00:00.000Z`);
@@ -50,7 +50,7 @@ export function validateFuturesRegistryInput(input = {}) {
   if (typeof input.providerContractId !== "string" || !/^[A-Za-z0-9._-]{1,120}$/.test(input.providerContractId)) {
     throw new TypeError("Exact provider contract ID is required.");
   }
-  if (typeof input.contractMonth !== "string" || !/^\\d{4}-(0[1-9]|1[0-2])$/.test(input.contractMonth)) {
+  if (typeof input.contractMonth !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.contractMonth)) {
     throw new TypeError("contractMonth must be YYYY-MM.");
   }
   validDateOnly(input.targetTradeDate, "targetTradeDate");
