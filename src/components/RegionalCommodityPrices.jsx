@@ -23,7 +23,8 @@ export default function RegionalCommodityPrices({ profile }) {
   const [data,setData] = useState(null);
   const [loading,setLoading] = useState(false);
   const [error,setError] = useState("");
-  const [scope,setScope] = useState("state");
+  const hasState = typeof profile?.state === "string" && profile.state.trim().length > 0;
+  const [scope,setScope] = useState(hasState ? "state" : "country");
 
   const load = useCallback(async ({ refresh = false } = {}) => {
     if (!profile?.country) return;
@@ -36,6 +37,7 @@ export default function RegionalCommodityPrices({ profile }) {
   },[profile?.country,profile?.state,profile?.currencyCode]);
 
   useEffect(()=>{ load(); },[load]);
+  useEffect(()=>{ setScope(hasState ? "state" : "country"); },[hasState]);
 
   return (
     <section className="mb-8 overflow-hidden rounded-2xl border border-apmGreen/20 bg-gradient-to-br from-[#0e1d17] via-[#10151b] to-[#11170f] p-4 sm:p-5">
@@ -48,7 +50,7 @@ export default function RegionalCommodityPrices({ profile }) {
         <button type="button" onClick={() => load({ refresh:true })} disabled={loading || !profile?.country} className="rounded-lg border border-apmGreen/30 px-3 py-2 text-xs font-semibold text-apmGreen transition hover:bg-apmGreen/10 disabled:opacity-50">{loading ? "Updating…" : "Refresh prices"}</button>
       </div>
       <div className="mt-4 inline-flex rounded-lg border border-white/10 bg-black/20 p-1" role="group" aria-label="Regional price coverage">
-        <button type="button" onClick={() => setScope("state")} aria-pressed={scope === "state"} className={`rounded-md px-3 py-2 text-xs font-semibold transition ${scope === "state" ? "bg-apmGreen/15 text-apmGreen" : "text-white/50 hover:text-white"}`}>State prices</button>
+        <button type="button" onClick={() => setScope("state")} disabled={!hasState} aria-pressed={scope === "state"} className={`rounded-md px-3 py-2 text-xs font-semibold transition ${scope === "state" ? "bg-apmGreen/15 text-apmGreen" : "text-white/50 hover:text-white"} disabled:cursor-not-allowed disabled:opacity-40`}>State prices</button>
         <button type="button" onClick={() => setScope("country")} aria-pressed={scope === "country"} className={`rounded-md px-3 py-2 text-xs font-semibold transition ${scope === "country" ? "bg-apmGreen/15 text-apmGreen" : "text-white/50 hover:text-white"}`}>Countrywide markets</button>
       </div>
 
@@ -60,7 +62,7 @@ export default function RegionalCommodityPrices({ profile }) {
         <>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
             {data.commodities?.map(item => {
-              const scopedRecords = scope === "country" ? item.countrywideRecords : item.records;
+              const scopedRecords = scope === "country" ? item.countrywideRecords : hasState ? item.records : [];
               const record = scopedRecords?.[0];
               const stale = record && isOld(record.date);
               const scopedMessage = scope === "country" ? item.countrywideMessage : item.stateMessage;
