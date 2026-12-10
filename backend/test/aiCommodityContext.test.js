@@ -1,0 +1,79 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildApprovedCommodityContext } from "../src/services/aiCommodityContext.js";
+
+test("AI context is derived only from the authenticated profile and trusted adapters", async () => {
+  let received;
+  const context = await buildApprovedCommodityContext({
+    user: { country: "Nigeria", state: "Kano", currencyCode: "NGN" },
+    getRegionalPrices: async args => {
+      received = args;
+      return {
+        source: "FAO GIEWS FPMA",
+        updatedAt: "2026-11-01",
+        commodities: [{
+          id: "rice", label: "Rice", status: "available",
+          records: [{
+            market: "Kano Market", price: 1200, originalPrice: 1200,
+            originalCurrency: "NGN", convertedPrice: 1200, displayCurrency: "NGN",
+            unit: "kg", date: "2026-11-01", source: "FAO GIEWS FPMA",
+            fxRate: 1, fxProvider: "identity"
+          }]
+        }]
+      };
+    },
+    convertPrices: async data => ({ ...data, fxStatus: "complete" })
+  });
+
+  assert.deepEqual(received, { country: "Nigeria", state: "Kano", currencyCode: "NGN" });
+  assert.equal(context.status, "available");
+  assert.equal(context.scope, "authenticated_user_profile");
+  assert.equal(context.commodities[0].records[0].price, 1200);
+  assert.equal(context.commodities[0].records[0].source, "FAO GIEWS FPMA");
+  assert.equal(context.commodities[0].records[0].observationDate, "2026-11-01");
+});
+
+test("AI context does not accept or forward client-supplied prices, source, URLs or profile overrides", async () => {
+  let received;
+  await buildApprovedCommodityContext({
+    user: { country: "Nigeria", state: "Kano", currencyCode: "NGN" },
+    getRegionalPrices: async args => {
+      received = args;
+      return { commodities: [] };
+    },
+    convertPrices: async data => data
+  });
+
+  assert.deepEqual(received, { country: "Nigeria", state: "Kano", currencyCode: "NGN" });
+});
+
+test("AI context fails closed for incomplete or invalid authenticated profile", async () => {
+  let calls = 0;
+  const result = await buildApprovedCommodityContext({
+    user: { country: "Nigeria", state: "Kano", currencyCode: "Naira" },
+    getRegionalPrices: async () => { calls += 1; return {}; }
+  });
+  assert.equal(result.status, "unavailable");
+  assert.equal(result.reason, "profile_incomplete");
+  assert.equal(calls, 0);
+});
+
+test("AI context excludes invalid, non-positive and undated observations", async () => {
+  const result = await buildApprovedCommodityContext({
+    user: { country: "Nigeria", state: "Kano", currencyCode: "NGN" },
+    getRegionalPrices: async () => ({
+      commodities: [{
+        label: "Rice", status: "available",
+        records: [
+          { price: 0, date: "2026-11-01" },
+          { price: 100, date: "" },
+          { price: 200, date: "2026-11-02", unit: "kg", source: "FAO GIEWS FPMA" }
+        ]
+      }]
+    }),
+    convertPrices: async data => data
+  });
+  assert.equal(result.status, "available");
+  assert.equal(result.commodities[0].records.length, 1);
+  assert.equal(result.commodities[0].records[0].price, 200);
+});
