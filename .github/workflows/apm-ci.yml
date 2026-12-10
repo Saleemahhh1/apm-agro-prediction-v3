@@ -2,7 +2,7 @@ name: APM-Agro CI
 
 on:
   push:
-    branches: [apm-phase-8-auth-backend, main, feature/apm-commodity-intelligence-v2]
+    branches: [apm-phase-8-auth-backend, main, feature/apm-commodity-intelligence-v2, feature/phase4-backend-keeper-orchestrator]
   pull_request:
     branches: [apm-phase-8-auth-backend, main]
 
@@ -24,6 +24,7 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
