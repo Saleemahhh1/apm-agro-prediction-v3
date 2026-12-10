@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { authApi } from "../utils/authApi";
 import RegionalCommodityPrices from "./RegionalCommodityPrices";
 import GlobalCommodityPrices from "./GlobalCommodityPrices";
+import FuturesMarkets from "./FuturesMarkets";
 import WalletSecurityCenter from "./WalletSecurityCenter";
 import AIHelper from "./aiHelper";
 
@@ -86,6 +87,7 @@ const ITEMS = [
   { id: "profile", title: "My Profile", description: "Your personal and account information", icon: "👤" },
   { id: "regional", title: "Current Commodity Price", description: "Regional commodity prices and market observations", icon: "🌾" },
   { id: "global", title: "Global Commodity Benchmark", description: "International commodity benchmarks", icon: "🌍" },
+  { id: "futures", title: "Exchange Futures Markets", description: "Gold, silver and crude-oil futures with verified availability", icon: "📈" },
   { id: "ai", title: "AI Assistant", description: "Agricultural market questions and insights", icon: "✦" },
   { id: "watchlist", title: "Watchlist", description: "Keep track of favorite commodities and markets", icon: "☆" },
   { id: "leaderboard", title: "Leaderboard & Achievements", description: "Daily and weekly rankings, levels and prediction badges", icon: "🏆" },
@@ -288,6 +290,7 @@ export default function APMNavigationDashboard({ account, profile, onProfileUpda
     if (active === "profile") return <ProfilePanel profile={profile} account={account} onOpenLogout={() => setActive("logout")} />;
     if (active === "regional") return <RegionalCommodityPrices profile={profile} />;
     if (active === "global") return <GlobalCommodityPrices />;
+    if (active === "futures") return <FuturesMarkets />;
     if (active === "ai") return <><AIHelper address={account} /><p className="mt-3 text-[11px] text-apmGold/70">AI response service is not connected to the production backend yet; the current assistant component is a UI placeholder.</p></>;
     if (active === "watchlist") return <WatchlistPanel account={account || profile?.email} markets={markets} />;
     if (active === "leaderboard") return <LeaderboardPanel account={account} profile={profile} />;
