@@ -14,7 +14,6 @@ function fixture() {
     contractName,
     sourceName,
     deployedBytecode,
-    immutableReferences,
     deployedLinkReferences: {},
     linkReferences: {}
   };
