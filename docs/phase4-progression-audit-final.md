@@ -219,3 +219,25 @@ The WTI rulebook cross-check confirms that the official NYMEX Rulebook index cur
 7. Full deployed-preview regression with test-account evidence for agriculture prices, BNB/APM, authentication/session, wallet, create/bet/position/claim/refund/persistence paths.
 
 These gates cannot be honestly closed by inventing business policy, fabricating a provider entitlement, or treating public webpages as authenticated production feeds. Keep all four futures markets catalog-only, unavailable and non-tradable. This update does not authorize provider integration, market creation, resolver/keeper activation, contract edits, merge, or deployment.
+
+
+
+## 13. Settlement source and licensing research update (2026-12-10)
+
+New official-source review found important operational constraints:
+
+- CME daily settlements are calculated using product-specific settlement procedures; CME's public website publication is delayed until midnight CT, while licensed real-time channels and DataMine provide other delivery options. The APM publication deadline must be tied to the chosen licensed feed's SLA, not assumed from public web availability.
+- Barchart public API docs expose a distinct settlement field in getQuote and getQuoteEod; getQuoteEod also documents exact contract month/year and exchange fields. By contrast, getHistory OHLC close is not documented as official settlement. These are candidate fields only; no Barchart account, API key, actual product test response, finality/correction guarantee, or APM-specific licence has been obtained.
+- CME's Information License Agreement restricts redistribution and use of exchange data in creation/settlement of financial or derivative products unless separately licensed. ICE requires public-display permission and appropriate exchange data-vendor rights. Written authorization must explicitly cover APM's public-facing prediction-market/reference-price and settlement use; an ordinary API subscription must not be assumed sufficient.
+- Official CME and ICE expiry calendars provide useful per-contract dates, but the public interactive pages do not prove an authenticated, licensed machine-readable production feed. WTI Chapter 200 PDF revision still needs reconciliation against the latest effective rulebook and official per-contract calendar.
+
+### Latest verification status
+
+- Feature branch remains feature/apm-commodity-intelligence-v2; comparison with main: 98 commits ahead, 0 behind.
+- Latest commit at this review: f7c586e779c66a32f2610ab9df24a095d5886cbd.
+- GitHub Actions run 48503165158 completed SUCCESS: backend syntax + backend tests, and frontend build. This is the latest CI verification for the above commit.
+- No source code, tests, configuration, dependencies, smart contracts, or production environment were changed in this research update. No provider request or credential was used. No merge/deployment occurred.
+
+### Decision
+
+The data-source research is more precise, but it does not remove the licensing, finality, source-authentication, calendar, expiry-risk, product-policy, or preview-E2E gates. Keep futures catalog-only and all four markets unavailable/non-tradable. Phase 4 remains not production-ready.
