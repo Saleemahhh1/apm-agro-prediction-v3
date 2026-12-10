@@ -15,7 +15,7 @@ const FROZEN_FIELDS = [
   "exchangeTimezone", "provider", "providerContractId", "contractMonth",
   "targetTradeDate", "officialLastTradeDate", "settlementMethod",
   "settlementCurrency", "settlementUnit", "bettingCutoffAt", "onchainDeadline",
-  "creatorAddress", "tokenAddress", "feeBps", "creationTransactionHash", "creationBlockNumber",
+  "creatorAddress", "tokenAddress", "treasuryAddress", "feeBps", "creationTransactionHash", "creationBlockNumber",
   "creationBlockHash", "factoryRuntimeCodeHash", "marketRuntimeCodeHash", "status",
   "sourceEvidenceHash", "sourceEvidenceUrl", "sourceRetrievedAt",
   "calendarEvidenceHash", "calendarEvidenceUrl", "calendarRetrievedAt",
@@ -142,6 +142,7 @@ export function validateFuturesRegistryInput(input = {}) {
     onchainDeadline: input.onchainDeadline,
     creatorAddress: address(input.creatorAddress, "creatorAddress"),
     tokenAddress: address(input.tokenAddress, "tokenAddress"),
+    treasuryAddress: address(input.treasuryAddress, "treasuryAddress"),
     feeBps: input.feeBps,
     creationTransactionHash: input.creationTransactionHash.toLowerCase(),
     sourceEvidenceHash: input.sourceEvidenceHash,
@@ -206,6 +207,9 @@ export async function registerExistingFuturesMarket({
   if (address(identity.tokenAddress, "onchain.tokenAddress") !== record.tokenAddress ||
       address(identity.factoryTokenAddress, "onchain.factoryTokenAddress") !== record.tokenAddress) {
     throw new Error("TOKEN_MISMATCH");
+  }
+  if (address(identity.treasuryAddress, "onchain.treasuryAddress") !== record.treasuryAddress) {
+    throw new Error("TREASURY_MISMATCH");
   }
   if (identity.deadline !== record.onchainDeadline) throw new Error("DEADLINE_MISMATCH");
   if (identity.feeBps !== record.feeBps) throw new Error("FEE_MISMATCH");
