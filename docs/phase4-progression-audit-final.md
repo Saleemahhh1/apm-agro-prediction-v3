@@ -256,3 +256,21 @@ The product owner explicitly approved this lifecycle rule for every futures pred
 7. No live implementation is authorized by this policy update alone. Keep the futures catalog read-only, unavailable, and non-tradable until the provider/data rights, authenticated product-specific calendar, expiry-risk control, remaining operational policies, and separate implementation approval are satisfied.
 
 This rule is product-specific and exchange-timezone-aware. It must account for DST, holidays, early closes, and exchange schedule revisions. APM's independent Nigeria weekend restriction remains in force.
+
+
+
+## 14. Expiry-risk buffer research update (2026-12-10)
+
+Official CME/ICE product specifications and expiry references were rechecked for the four approved products. GC and SI have different product-specific termination times but both specify the third-last business day of the contract/delivery month; ICE Brent expires on the last ICE Business Day of the second month preceding its contract month, subject to special holiday adjustments; WTI CL has a distinct NYMEX rule and must be checked against the effective rulebook and official per-contract expiry calendar. The official sources do not prescribe an APM minimum expiry buffer. CME's interactive expiry calendar supports product/code and event-type filtering, but is not proof of an authenticated licensed runtime feed.
+
+Risk conclusion: the approved rule "official LTD > target exchange trade date" is necessary but insufficient as a complete expiry-risk control. No numerical buffer or alternative has been approved. Candidate controls (all pending owner approval) are: per-product minimum exchange-business-session distance; exclusion of the nearest/expiring listed month (ordinal proxy only); or a combined time-to-expiry and verified liquidity/open-interest threshold. A no-live-activation gate remains the safest current control.
+
+No code, tests, schemas, contract logic, API routes, provider integration, dependencies, or deployment settings were changed in this research update. Futures remain read-only catalog-only, unavailable and non-tradable. The existing APM agriculture, FX, BNB/APM, authentication, wallet, and contract flows were not touched. Main remains unchanged; no merge or deployment occurred.
+
+Sources:
+- CME Gold specs: https://www.cmegroup.com/markets/metals/precious/gold/specs
+- CME Silver specs: https://www.cmegroup.com/markets/metals/precious/silver/specs
+- CME WTI product page: https://www.cmegroup.com/markets/energy/wti-crude-oil-futures.contractSpecs.html
+- CME expiry calendar: https://www.cmegroup.com/tools-information/calendars/expiration-calendar.html
+- ICE Brent specs: https://www.ice.com/products/219/Brent-Crude-Oil-Futures
+- ICE Brent expiry records: https://www.ice.com/products/219/brent-crude-futures/expiry
