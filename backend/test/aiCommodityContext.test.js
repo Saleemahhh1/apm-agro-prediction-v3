@@ -58,7 +58,8 @@ test("AI context fails closed for incomplete or invalid authenticated profile", 
   assert.equal(calls, 0);
 });
 
-test("AI context excludes invalid, non-positive and undated observations", async () => {
+test("AI context excludes invalid, non-positive, undated and future observations", async () => {
+  const futureDate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const result = await buildApprovedCommodityContext({
     user: { country: "Nigeria", state: "Kano", currencyCode: "NGN" },
     getRegionalPrices: async () => ({
@@ -68,7 +69,8 @@ test("AI context excludes invalid, non-positive and undated observations", async
           { price: 0, date: "2026-11-01" },
           { price: 100, date: "" },
           { price: 200, currency: "NGN", date: "2026-11-02", unit: "kg", source: "FAO GIEWS FPMA" },
-          { price: 300, date: "2026-11-03", unit: "kg" }
+          { price: 300, date: "2026-11-03", unit: "kg" },
+          { price: 400, currency: "NGN", date: futureDate, unit: "kg", source: "FAO GIEWS FPMA" }
         ]
       }]
     }),
