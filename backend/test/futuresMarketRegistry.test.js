@@ -85,7 +85,7 @@ test("registers only when the read-only on-chain identity exactly matches", asyn
   };
   const result = await registerExistingFuturesMarket({
     input, chainReader, registryRepository,
-    expectedChainId: 97, expectedTokenAddress: input.tokenAddress
+    expectedChainId: 97, expectedFactoryAddress: input.factoryAddress, expectedTokenAddress: input.tokenAddress
   });
   assert.equal(result.created, true);
   assert.equal(result.status, "REGISTERED_DORMANT");
@@ -116,7 +116,7 @@ test("blocks creator, token, fee, deadline and resolved-state mismatches", async
     const resultIdentity = { ...identity, [field]: value };
     await assert.rejects(() => registerExistingFuturesMarket({
       input, chainReader: { async readMarketIdentity() { return resultIdentity; } },
-      ...repos, expectedChainId: 97, expectedTokenAddress: input.tokenAddress
+      ...repos, expectedChainId: 97, expectedFactoryAddress: input.factoryAddress, expectedTokenAddress: input.tokenAddress
     }), new RegExp(expected));
   }
 });
@@ -136,7 +136,7 @@ test("does not overwrite a conflicting registry identity", async () => {
         contractMonth: input.contractMonth, onchainDeadline: input.onchainDeadline }; },
       async createWithEvidence() { throw new Error("must not create"); }
     },
-    expectedChainId: 97, expectedTokenAddress: input.tokenAddress
+    expectedChainId: 97, expectedFactoryAddress: input.factoryAddress, expectedTokenAddress: input.tokenAddress
   }), /REGISTRY_IDENTITY_CONFLICT/);
 });
 
@@ -188,4 +188,20 @@ test("rejects duplicate market identity if any frozen commercial or evidence fie
     expectedChainId: 97,
     expectedTokenAddress: input.tokenAddress
   }), /REGISTRY_IDENTITY_CONFLICT/);
+});
+
+
+test("blocks registration against a factory outside the configured allowlist", async () => {
+  const input = base();
+  await assert.rejects(() => registerExistingFuturesMarket({
+    input,
+    chainReader: { async readMarketIdentity() { throw new Error("chain reader must not be called"); } },
+    registryRepository: {
+      async findByIdentity() { return null; },
+      async createWithEvidence() { throw new Error("must not create"); }
+    },
+    expectedChainId: 97,
+    expectedFactoryAddress: addr(9),
+    expectedTokenAddress: input.tokenAddress
+  }), /FACTORY_CONFIGURATION_MISMATCH/);
 });
