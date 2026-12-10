@@ -7,7 +7,7 @@ export const TRADED_COMMODITY_MARKETS = Object.freeze([
   Object.freeze({
     id: "gold",
     label: "Gold",
-    instrument: "XAU/USD",
+    instrument: "GC (COMEX Gold Futures root; active contract unverified)",
     exchangeProduct: "Gold Futures",
     exchange: "COMEX",
     exchangeTimeZone: "America/Chicago"
@@ -15,7 +15,7 @@ export const TRADED_COMMODITY_MARKETS = Object.freeze([
   Object.freeze({
     id: "silver",
     label: "Silver",
-    instrument: "XAG/USD",
+    instrument: "SI (COMEX Silver Futures root; active contract unverified)",
     exchangeProduct: "Silver Futures",
     exchange: "COMEX",
     exchangeTimeZone: "America/Chicago"
@@ -23,7 +23,7 @@ export const TRADED_COMMODITY_MARKETS = Object.freeze([
   Object.freeze({
     id: "brent",
     label: "Brent Crude Oil",
-    instrument: "Brent Crude Oil Futures",
+    instrument: "BRN (ICE Brent Futures logical root; active contract unverified)",
     exchangeProduct: "Brent Crude Futures",
     exchange: "ICE Futures Europe",
     exchangeTimeZone: "Europe/London"
@@ -31,7 +31,7 @@ export const TRADED_COMMODITY_MARKETS = Object.freeze([
   Object.freeze({
     id: "wti",
     label: "WTI Crude Oil",
-    instrument: "WTI Crude Oil Futures",
+    instrument: "CL (NYMEX WTI Futures root; active contract unverified)",
     exchangeProduct: "WTI Crude Oil Futures",
     exchange: "NYMEX",
     exchangeTimeZone: "America/Chicago"
