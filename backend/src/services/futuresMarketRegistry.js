@@ -15,7 +15,8 @@ const FROZEN_FIELDS = [
   "exchangeTimezone", "provider", "providerContractId", "contractMonth",
   "targetTradeDate", "officialLastTradeDate", "settlementMethod",
   "settlementCurrency", "settlementUnit", "bettingCutoffAt", "onchainDeadline",
-  "creatorAddress", "tokenAddress", "feeBps", "creationTransactionHash",
+  "creatorAddress", "tokenAddress", "feeBps", "creationTransactionHash", "creationBlockNumber",
+  "creationBlockHash", "factoryRuntimeCodeHash", "marketRuntimeCodeHash", "status",
   "sourceEvidenceHash", "sourceEvidenceUrl", "sourceRetrievedAt",
   "calendarEvidenceHash", "calendarEvidenceUrl", "calendarRetrievedAt",
   "calendarVersion", "contractMasterVersion", "policyVersion", "mappingVersion"
@@ -214,13 +215,34 @@ export async function registerExistingFuturesMarket({
     throw new Error("CREATION_TRANSACTION_MISMATCH");
   }
 
+  if (!Number.isSafeInteger(identity.creationBlockNumber) || identity.creationBlockNumber < 0) {
+    throw new Error("CREATION_BLOCK_NUMBER_INVALID");
+  }
+  for (const [field, value] of [
+    ["creationBlockHash", identity.creationBlockHash],
+    ["factoryRuntimeCodeHash", identity.factoryRuntimeCodeHash],
+    ["marketRuntimeCodeHash", identity.marketRuntimeCodeHash]
+  ]) {
+    if (typeof value !== "string" || !/^0x[a-fA-F0-9]{64}$/.test(value)) {
+      throw new Error(`${field.toUpperCase()}_INVALID`);
+    }
+  }
+  const boundRecord = {
+    ...record,
+    creationBlockNumber: identity.creationBlockNumber,
+    creationBlockHash: identity.creationBlockHash.toLowerCase(),
+    factoryRuntimeCodeHash: identity.factoryRuntimeCodeHash.toLowerCase(),
+    marketRuntimeCodeHash: identity.marketRuntimeCodeHash.toLowerCase(),
+    status: "REGISTERED_DORMANT"
+  };
+
   const existing = await registryRepository.findByIdentity({
-    chainId: record.chainId,
-    factoryAddress: record.factoryAddress,
-    marketAddress: record.marketAddress
+    chainId: boundRecord.chainId,
+    factoryAddress: boundRecord.factoryAddress,
+    marketAddress: boundRecord.marketAddress
   });
   if (existing) {
-    if (!sameFrozenIdentity(existing, record)) throw new Error("REGISTRY_IDENTITY_CONFLICT");
+    if (!sameFrozenIdentity(existing, boundRecord)) throw new Error("REGISTRY_IDENTITY_CONFLICT");
     return { created: false, status: "REGISTERED_DORMANT", registry: existing };
   }
 
@@ -245,7 +267,7 @@ export async function registerExistingFuturesMarket({
     // The repository contract requires one MongoDB transaction for registry
     // creation plus its first immutable evidence record.
     const registry = await registryRepository.createWithEvidence(
-      { ...record, status: "REGISTERED_DORMANT" },
+      boundRecord,
       initialEvidence
     );
     return { created: true, status: "REGISTERED_DORMANT", registry };
@@ -254,12 +276,12 @@ export async function registerExistingFuturesMarket({
     // identity; they must never overwrite an existing mapping.
     if (error?.code !== 11000) throw error;
     const raced = await registryRepository.findByIdentity({
-      chainId: record.chainId,
-      factoryAddress: record.factoryAddress,
-      marketAddress: record.marketAddress
+      chainId: boundRecord.chainId,
+      factoryAddress: boundRecord.factoryAddress,
+      marketAddress: boundRecord.marketAddress
     });
     if (!raced) throw error;
-    if (!sameFrozenIdentity(raced, record)) throw new Error("REGISTRY_IDENTITY_CONFLICT");
+    if (!sameFrozenIdentity(raced, boundRecord)) throw new Error("REGISTRY_IDENTITY_CONFLICT");
     return { created: false, status: "REGISTERED_DORMANT", registry: raced };
   }
 }
