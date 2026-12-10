@@ -25,6 +25,8 @@ This document is an implementation boundary and acceptance checklist. It does no
 
 Exchange product/root codes are not provider-specific active-contract symbols. Do not infer a live provider symbol or rollover rule from a root code.
 
+**Owner-approved contract binding rule (2026-12-10): Fixed Contract Month — No Automatic Rollover.** Each created market must be bound to one exact listed contract month, persisted and displayed as immutable market metadata. An existing market must never silently roll or substitute a nearby/later contract. The eligible-month selection algorithm and expiry cut-off remain pending approval. If the bound contract cannot be verified, keep the market unavailable; never choose a replacement automatically.
+
 ## Required backend boundary
 
 The current Phase 4 domain services are validators, not live adapters:
@@ -53,7 +55,7 @@ Do not implement or enable a production provider adapter until all of the follow
 
 - APM has valid credentials and the subscribed package explicitly includes the required real-time quote entitlement.
 - Written rights cover public display, prediction-market/reference-price use, storage/history, redistribution, and any automated pause/resume or settlement-related use.
-- Exact provider symbols, active-contract selection, expiry/rollover behavior, quote timestamp units, quote mode semantics, and currency/units are confirmed from provider documentation or support.
+- Exact provider symbols, eligible listed contract months, the approved expiry cut-off, no-rollover enforcement, quote timestamp units, quote mode semantics, and currency/units are confirmed from provider documentation or support.
 - The official CME Group / ICE calendar source and product-specific session/break mapping are verified.
 - The provider's data and calendar provenance can be independently audited.
 
