@@ -28,6 +28,7 @@ function registryFixture(marketSuffix = "2") {
     onchainDeadline: Math.floor(cutoff.getTime() / 1000),
     creatorAddress: "0x0000000000000000000000000000000000000003",
     tokenAddress: "0x0000000000000000000000000000000000000004",
+    treasuryAddress: "0x0000000000000000000000000000000000000005",
     feeBps: 200,
     creationTransactionHash: `0x${"a".repeat(64)}`,
     creationBlockNumber: 123,
