@@ -62,7 +62,9 @@ export function validateCommodityMarketSession({
   // The exchange adapter must explicitly provide every intraday break. Without
   // this field, a broad session window could incorrectly allow trading during
   // a daily maintenance break.
-  if (!Array.isArray(calendar.breaks)) return unavailable("calendar_breaks_unverified");
+  if (calendar.breaksComplete !== true || !Array.isArray(calendar.breaks)) {
+    return unavailable("calendar_breaks_unverified");
+  }
   const breaks = calendar.breaks.map(item => ({
     openAt: timestamp(item?.openAt),
     closeAt: timestamp(item?.closeAt)
