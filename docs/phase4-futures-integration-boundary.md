@@ -87,3 +87,18 @@ A provider's presence on an exchange vendor list, an HTTPS hostname, or a succes
 - The route has an integration test asserting all four markets remain unavailable and no price is exposed.
 - A real Barchart/CME/ICE quote/calendar adapter, futures UI, and production provider entitlement are not yet verified or enabled.
 - Contract trading-pause protection and contract-size tests are implemented on the separate contract feature branch.
+
+
+## Owner-approved staking cutoff and final-settlement lifecycle (2026-12-10)
+
+The product owner explicitly approved this lifecycle rule for every futures prediction bound to a named contract month and target exchange trade date:
+
+1. **Close new staking before the official settlement period begins** for that exact exchange product, contract month, and trade date. The cutoff must be calculated from the verified product-specific exchange schedule and its applicable holiday/early-close rules. It must not use one universal time for GC, SI, CL, and BRN.
+2. The staking cutoff must be enforced server-side and, where applicable, by the existing on-chain trading-pause mechanism. If the exact settlement window or its schedule cannot be authoritatively verified, do not open or continue accepting staking for that market.
+3. **Do not resolve at the start or end of the settlement window.** Wait until the exchange/provider makes the official daily settlement for the frozen contract and target trade date available and explicitly identifies it as final under documented source semantics.
+4. A missing, preliminary, stale, delayed, ambiguous, corrected-with-unclear-finality, or otherwise unverifiable settlement must leave the market unresolved and new staking blocked. Never substitute last trade, spot, generic close, delayed quote, another contract month, or an estimated value.
+5. Preserve the exact contract/month, exchange/product, target trade date, verified settlement-window schedule/version, staking cutoff timestamp, official settlement value/currency/unit, finality/correction status, publication and retrieval timestamps, source evidence/version, and mapping/rule version in the audit trail.
+6. This approval defines the lifecycle sequence, not a numerical post-session publication deadline or refund rule. The chosen licensed source's documented publication/finality SLA and owner-approved escalation policy are still required. Corrections/disputes, unavailable-reference/refund behavior, reviewer authority, and evidence-retention period remain separate open decisions.
+7. No live implementation is authorized by this policy update alone. Keep the futures catalog read-only, unavailable, and non-tradable until the provider/data rights, authenticated product-specific calendar, expiry-risk control, remaining operational policies, and separate implementation approval are satisfied.
+
+This rule is product-specific and exchange-timezone-aware. It must account for DST, holidays, early closes, and exchange schedule revisions. APM's independent Nigeria weekend restriction remains in force.
