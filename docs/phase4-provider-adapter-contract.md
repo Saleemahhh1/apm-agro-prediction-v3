@@ -112,3 +112,19 @@ A vendor listing, trial API key, successful sample response, or public website d
 ## Current status
 
 The current Phase 4 quote/calendar modules are validators only. The read-only `GET /api/futures/catalog` endpoint lists the approved instruments as unavailable and exposes no price. This document defines the adapter contract; it does not implement a provider or calendar adapter. Live integration remains blocked pending documented entitlement, legal rights, exact contract mapping, and official calendar verification.
+
+
+## Owner-approved eligible-contract selection policy (2026-12-10)
+
+The product owner approved a deterministic server-side selection rule:
+
+- Resolve candidates only from a trusted, reviewed official contract master for the exact exchange product.
+- For the market's target exchange trade date, reject candidates whose official last-trading date is unknown, ambiguous, or **on/before** that target date.
+- Select the nearest remaining eligible listed contract month according to the official contract master / exchange expiry ordering.
+- Persist the exact contract ID/month, exchange/product, official last-trading date, target trade date, source evidence, retrieval timestamp, and mapping/rule version as immutable market metadata.
+- If the official contract master or expiry data is missing, stale, conflicting, ambiguous, or yields no eligible contract, block market creation. Never synthesize a month, guess an expiry, or substitute a different contract.
+- Selection is performed once at creation. The approved Fixed Contract Month — No Automatic Rollover rule prohibits subsequent silent roll or substitution.
+
+**No numerical expiry buffer has been approved.** The target-date-before-last-trading-date test is only the minimum date eligibility gate; it does not establish adequate operational distance from expiry. Do not invent a buffer. A separately reviewed and owner-approved expiry-buffer decision remains a hard activation gate for live market creation/trading.
+
+This policy does not create or enable a market-creation route, contract resolver, provider adapter, or live trading. Existing catalog-only and fail-closed behavior remains unchanged.
