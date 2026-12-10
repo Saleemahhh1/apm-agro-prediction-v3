@@ -4,6 +4,9 @@ import KeeperAction from "../models/KeeperAction.js";
 
 const REASON_CODE = /^[a-z][a-z0-9_]{2,99}$/;
 const POLICY_VERSION = /^[a-zA-Z0-9._-]{1,64}$/;
+export const KEEPER_MAX_ATTEMPTS = 5;
+const RETRY_BASE_BACKOFF_MS = 30_000;
+const RETRY_MAX_BACKOFF_MS = 15 * 60_000;
 
 function normalizeAddress(value, field) {
   try { return getAddress(value).toLowerCase(); }
@@ -76,8 +79,9 @@ export async function claimNextPauseAction({ workerId, leaseMs = 30_000, now = n
   return KeeperAction.findOneAndUpdate(
     {
       action: "PAUSE_MARKET",
+      attempts: { $lt: KEEPER_MAX_ATTEMPTS },
       $or: [
-        { status: "QUEUED" },
+        { status: "QUEUED", $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }] },
         { status: "LEASED", leaseUntil: { $lte: now } }
       ]
     },
@@ -109,30 +113,35 @@ export async function markPauseConfirmed({ actionId, transactionHash, now = new 
 }
 
 export function buildPauseFailureFilter({ actionId, workerId, fencingToken, now = new Date() } = {}) {
-  if (typeof workerId !== "string" || !/^[a-zA-Z0-9._:-]{3,100}$/.test(workerId)) {
-    throw new TypeError("workerId is invalid.");
-  }
-  if (!Number.isSafeInteger(fencingToken) || fencingToken < 1) {
-    throw new TypeError("fencingToken must be a positive safe integer.");
-  }
-  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
-    throw new TypeError("now must be a valid Date.");
-  }
-  return {
-    _id: actionId,
-    status: "LEASED",
-    leaseOwner: workerId,
-    fencingToken,
-    leaseUntil: { $gt: now }
-  };
+  if (typeof workerId !== "string" || !/^[a-zA-Z0-9._:-]{3,100}$/.test(workerId)) throw new TypeError("workerId is invalid.");
+  if (!Number.isSafeInteger(fencingToken) || fencingToken < 1) throw new TypeError("fencingToken must be a positive safe integer.");
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new TypeError("now must be a valid Date.");
+  return { _id: actionId, status: "LEASED", leaseOwner: workerId, fencingToken, leaseUntil: { $gt: now } };
 }
 
-export async function markPauseFailed({ actionId, workerId, fencingToken, failureCode, now = new Date() } = {}) {
+export function buildPauseFailureTransition({ attempts, retryable = false, now = new Date(), baseBackoffMs = RETRY_BASE_BACKOFF_MS, maxAttempts = KEEPER_MAX_ATTEMPTS } = {}) {
+  if (!Number.isSafeInteger(attempts) || attempts < 1) throw new TypeError("attempts must be a positive integer.");
+  if (typeof retryable !== "boolean") throw new TypeError("retryable must be boolean.");
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new TypeError("now must be a valid Date.");
+  if (!Number.isSafeInteger(baseBackoffMs) || baseBackoffMs < 1 || baseBackoffMs > RETRY_MAX_BACKOFF_MS) throw new TypeError("baseBackoffMs is invalid.");
+  if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1) throw new TypeError("maxAttempts is invalid.");
+  if (!retryable) return { status: "FAILED", nextAttemptAt: null, deadLetteredAt: null };
+  if (attempts >= maxAttempts) return { status: "DEAD_LETTER", nextAttemptAt: null, deadLetteredAt: now };
+  const delay = Math.min(baseBackoffMs * (2 ** Math.max(0, attempts - 1)), RETRY_MAX_BACKOFF_MS);
+  return { status: "QUEUED", nextAttemptAt: new Date(now.getTime() + delay), deadLetteredAt: null };
+}
+
+export async function markPauseFailed({ actionId, workerId, fencingToken, failureCode, retryable = false, now = new Date() } = {}) {
   if (!REASON_CODE.test(failureCode || "")) throw new TypeError("failureCode is invalid.");
   const filter = buildPauseFailureFilter({ actionId, workerId, fencingToken, now });
-  return KeeperAction.findOneAndUpdate(
-    filter,
-    { $set: { status: "FAILED", failureCode, leaseOwner: null, leaseUntil: null } },
-    { new: true }
-  ).lean();
+  const current = await KeeperAction.findOne(filter).lean();
+  if (!current) return null;
+  const transition = buildPauseFailureTransition({ attempts: current.attempts, retryable, now });
+  return KeeperAction.findOneAndUpdate({ ...filter, attempts: current.attempts }, { $set: { ...transition, failureCode, leaseOwner: null, leaseUntil: null } }, { new: true }).lean();
+}
+
+export async function deadLetterExhaustedPauseActions({ now = new Date() } = {}) {
+  if (!(now instanceof Date) || !Number.isFinite(now.getTime())) throw new TypeError("now must be a valid Date.");
+  const result = await KeeperAction.updateMany({ action: "PAUSE_MARKET", attempts: { $gte: KEEPER_MAX_ATTEMPTS }, $or: [{ status: "QUEUED" }, { status: "LEASED", leaseUntil: { $lte: now } }] }, { $set: { status: "DEAD_LETTER", failureCode: "attempt_limit_exhausted", leaseOwner: null, leaseUntil: null, nextAttemptAt: null, deadLetteredAt: now } });
+  return { modifiedCount: result.modifiedCount ?? 0 };
 }
