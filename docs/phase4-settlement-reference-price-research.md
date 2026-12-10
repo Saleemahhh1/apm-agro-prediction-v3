@@ -66,27 +66,28 @@ On 2026-12-10, the product owner explicitly approved the following core rule: **
 
 The following safeguards define how that approved principle should be implemented. They do not activate trading or settle the still-open policy questions:
 - Use the **official exchange-published daily settlement** for the exact named futures contract month and specified exchange trade date as the resolution reference.
-- At market creation, freeze the exact instrument, contract month, exchange, currency, unit, tick precision, target trade date, and the official source identifier. Do not silently roll an already-created APM market to another contract month.
+- **Fixed Contract Month — No Automatic Rollover (owner-approved 2026-12-10):** bind each market permanently to one exact listed futures contract month at creation. Persist and display the exact contract identifier/month, exchange, currency, unit, tick precision, target trade date, and official settlement source identifier. Never silently roll, substitute, or migrate an existing market to a later/nearby contract. If the bound contract becomes invalid, expires unexpectedly, or cannot be verified, fail closed and follow the separately approved unavailable-reference/refund policy.
+- The exact contract month must be selected from a reviewed server-side exchange/provider contract master. Do not infer a listed month from product roots (`GC`, `SI`, `BRN`, `CL`) or accept a client-supplied provider symbol. The selection/expiry cut-off rule and eligible listed months still require explicit definition.
 - Wait for the exchange's final/official settlement publication. Do not resolve from an intraday quote, last trade, delayed value, preliminary value, or stale cache.
 - Retain the raw source record or licensed source evidence, source publication timestamp, trade date, contract identifier, normalized value, currency/unit, methodology/version, retrieval timestamp, and any correction/republication history.
 - Require authorized admin/owner review and explicit on-chain resolution. AI may assist with explanation or evidence collation but must never decide or submit resolution.
 - If the official settlement is missing, delayed beyond a defined operational deadline, corrected, disputed, or unavailable under the vendor entitlement, keep the market unresolved/paused and escalate for review. Never invent a replacement value or silently fall back to a different source.
 - Define a documented correction window and dispute process before launch. If the exchange revises a settlement after APM resolution, the policy must specify whether the result is immutable, challengeable, or refundable; this is a product/legal decision and is not determined here.
 
-The **reference-price principle is approved**. The operational details below remain pending owner decisions and must not be guessed by implementation. No settlement resolver, automated resolution, or market-creation enablement may be activated until the remaining decisions and separate implementation approval are complete.
+The **reference-price principle and fixed-contract binding rule are approved**. The operational details below remain pending owner decisions and must not be guessed by implementation. No settlement resolver, automated resolution, or market-creation enablement may be activated until the remaining decisions and separate implementation approval are complete.
 
 ## 4. Remaining owner decisions required before resolver implementation
 
 Before a settlement resolver or user-facing market-creation path can be implemented, APM must settle the following remaining decisions:
 
-1. **Market wording and contract binding (partially approved):** The outcome basis is approved as the official daily settlement for a specific named contract month and specified exchange trade date. The exact user-facing question template and the contract-month selection/expiry cut-off rule still need approval. Avoid vague wording such as “tomorrow's gold price”.
-2. **Contract selection:** Which exact listed contract month is selected for each market, and what is the rule for preventing market creation too close to expiry/rollover?
+1. **Market wording and contract binding (partially approved):** The outcome basis is approved as the official daily settlement for a specific named contract month and specified exchange trade date. The owner has also approved **Fixed Contract Month — No Automatic Rollover**: the selected contract is immutable for that market. The exact user-facing question template and the deterministic rule for selecting an eligible listed month / preventing creation too close to expiry still need approval. Avoid vague wording such as “tomorrow's gold price”.
+2. **Contract selection:** The no-rollover principle is approved. The exact eligible-month selection algorithm, expiry cut-off, and handling when no eligible listed month exists remain to be specified and approved.
 3. **Settlement publication deadline:** How long after the exchange trade date does APM wait for the final official settlement before keeping the market unresolved and escalating?
 4. **Corrections/disputes:** What happens if the exchange republishes/corrects a settlement after APM has recorded or resolved it?
 5. **Unavailable reference:** Does an unresolved market remain paused pending official publication, or enter a refund path after a defined deadline? The existing contract's refund/claim behavior must be checked against the approved product rule before implementation.
 6. **Evidence and authority:** Which authorized admin role reviews the source evidence, and what evidence must be retained before the owner wallet submits the resolution transaction?
 
-Until the remaining choices are approved, no settlement resolver, provider settlement endpoint, automated resolution, or market-creation enablement should be implemented. The approved reference-price principle alone is not sufficient to safely activate any of those paths.
+Until the remaining choices are approved, no settlement resolver, provider settlement endpoint, automated resolution, or market-creation enablement should be implemented. The approved reference-price and fixed-contract principles alone are not sufficient to safely activate any of those paths.
 
 ## 5. Provider, licensing and calendar gates remain closed
 
