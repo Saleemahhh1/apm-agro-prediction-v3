@@ -1,4 +1,6 @@
 import { Contract, Interface, getAddress, keccak256 } from "ethers";
+import { REVIEWED_HARDHAT_ARTIFACT_PINS, REVIEWED_SOLIDITY_PROVENANCE } from "../config/reviewedHardhatArtifactPins.js";
+import { createPinnedHardhatArtifactVerifier } from "./hardhatArtifactVerifier.js";
 
 const FACTORY_ABI = [
   "function isMarket(address) view returns (bool)",
@@ -142,4 +144,24 @@ export function createFuturesMarketChainReader({
       };
     }
   };
+}
+
+/**
+ * Production-safe constructor for the currently reviewed Solidity build.
+ * Callers cannot accidentally inject a permissive verifier or choose a
+ * different artifact pin set through this helper.
+ */
+export function createReviewedFuturesMarketChainReader({
+  provider,
+  minimumConfirmations = 12
+} = {}) {
+  const verifyContractCode = createPinnedHardhatArtifactVerifier({
+    approvedPins: REVIEWED_HARDHAT_ARTIFACT_PINS,
+    provenance: REVIEWED_SOLIDITY_PROVENANCE
+  });
+  return createFuturesMarketChainReader({
+    provider,
+    minimumConfirmations,
+    verifyContractCode
+  });
 }
