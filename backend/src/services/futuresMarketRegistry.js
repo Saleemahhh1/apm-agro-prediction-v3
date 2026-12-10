@@ -173,11 +173,15 @@ export async function registerExistingFuturesMarket({
   if (identity.isRegistered !== true) throw new Error("MARKET_NOT_REGISTERED");
   if (address(identity.marketFactory, "onchain.marketFactory") !== record.factoryAddress) throw new Error("MARKET_FACTORY_MISMATCH");
   if (address(identity.creatorAddress, "onchain.creatorAddress") !== record.creatorAddress) throw new Error("CREATOR_MISMATCH");
-  if (address(identity.tokenAddress, "onchain.tokenAddress") !== record.tokenAddress) throw new Error("TOKEN_MISMATCH");
+  if (address(identity.tokenAddress, "onchain.tokenAddress") !== record.tokenAddress ||
+      address(identity.factoryTokenAddress, "onchain.factoryTokenAddress") !== record.tokenAddress) {
+    throw new Error("TOKEN_MISMATCH");
+  }
   if (identity.deadline !== record.onchainDeadline) throw new Error("DEADLINE_MISMATCH");
   if (identity.feeBps !== record.feeBps) throw new Error("FEE_MISMATCH");
   if (identity.resolved !== false) throw new Error("MARKET_NOT_UNRESOLVED");
-  if (identity.creationTransactionHash?.toLowerCase() !== record.creationTransactionHash) {
+  if (typeof identity.creationTransactionHash !== "string" ||
+      identity.creationTransactionHash.toLowerCase() !== record.creationTransactionHash) {
     throw new Error("CREATION_TRANSACTION_MISMATCH");
   }
 
