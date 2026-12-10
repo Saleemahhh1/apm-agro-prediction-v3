@@ -8,12 +8,13 @@
 - Uses atomic MongoDB lease claims and monotonically increasing fencing tokens.
 - A stale worker cannot mark a transaction submitted after its lease expires or a newer worker has reclaimed the action.
 - The action type is constrained to `PAUSE_MARKET`.
+- Adds a read-only chain preflight that checks chain ID, contract code, factory market registration, market-to-factory binding, exact market-scoped keeper authorization, and that the market is unresolved and not already paused. It returns readiness only and cannot submit a transaction.
 - Adds a read-only RPC reconciliation service. It verifies chain ID, deployed factory/market code presence, factory market membership, market's factory binding, exact persisted transaction hash, exact factory pause event, transaction success, canonical block hash, confirmation depth and on-chain paused read-back before marking CONFIRMED.
 - Reconciliation has no signer and cannot submit transactions.
 
 ## Deliberate safety boundary
 
-This remains an outbox and read-only reconciliation layer. It does not start a background worker, create a wallet, read a private key, sign a transaction, submit an on-chain transaction, or change Render environment variables.
+This remains an outbox, read-only preflight and read-only reconciliation layer. It does not start a background worker, create a wallet, read a private key, sign a transaction, submit an on-chain transaction, or change Render environment variables.
 
 Before a pause-submission worker can be enabled, separate gates remain mandatory:
 1. Deploy/verify the exact factory runtime bytecode and keeper authorization for the exact market.
