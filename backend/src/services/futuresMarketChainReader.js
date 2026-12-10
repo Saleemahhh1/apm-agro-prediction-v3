@@ -22,12 +22,16 @@ const FACTORY_EVENTS = new Interface([
  */
 export function createFuturesMarketChainReader({
   provider,
-  minimumConfirmations = 12
+  minimumConfirmations = 12,
+  verifyContractCode
 } = {}) {
   if (!provider || typeof provider.getNetwork !== "function" ||
       typeof provider.getCode !== "function" ||
       typeof provider.getTransactionReceipt !== "function") {
     throw new TypeError("A read-only ethers provider is required.");
+  }
+  if (typeof verifyContractCode !== "function") {
+    throw new TypeError("An immutable-aware deployed-bytecode verifier is required.");
   }
   if (!Number.isSafeInteger(minimumConfirmations) || minimumConfirmations < 1) {
     throw new TypeError("minimumConfirmations must be a positive safe integer.");
@@ -48,6 +52,13 @@ export function createFuturesMarketChainReader({
       ]);
       if (factoryCode === "0x" || marketCode === "0x") {
         throw new Error("CONTRACT_CODE_MISSING");
+      }
+      const [factoryCodeValid, marketCodeValid] = await Promise.all([
+        verifyContractCode({ contractKind: "MARKET_FACTORY", address: normalizedFactory, bytecode: factoryCode }),
+        verifyContractCode({ contractKind: "PREDICTION_MARKET", address: normalizedMarket, bytecode: marketCode })
+      ]);
+      if (factoryCodeValid !== true || marketCodeValid !== true) {
+        throw new Error("DEPLOYED_BYTECODE_UNVERIFIED");
       }
 
       const factory = new Contract(normalizedFactory, FACTORY_ABI, provider);
