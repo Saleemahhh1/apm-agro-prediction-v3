@@ -36,3 +36,28 @@ test("rejects malformed chain IDs, addresses, reason codes, hashes and policy ve
     { ...valid, policyVersion: "" }
   ]) assert.throws(() => buildPauseActionKey(input));
 });
+
+import { buildPauseFailureFilter } from "../src/services/keeperOutbox.js";
+
+test("failure updates require the exact current worker fencing token and an unexpired lease", () => {
+  const now = new Date("2026-12-10T10:00:00.000Z");
+  const filter = buildPauseFailureFilter({
+    actionId: "action-id",
+    workerId: "worker-001",
+    fencingToken: 7,
+    now
+  });
+  assert.deepEqual(filter, {
+    _id: "action-id",
+    status: "LEASED",
+    leaseOwner: "worker-001",
+    fencingToken: 7,
+    leaseUntil: { $gt: now }
+  });
+  assert.throws(() => buildPauseFailureFilter({
+    actionId: "action-id", workerId: "worker-001", fencingToken: 0, now
+  }));
+  assert.throws(() => buildPauseFailureFilter({
+    actionId: "action-id", workerId: "worker-001", fencingToken: 7, now: new Date("invalid")
+  }));
+});
