@@ -1,4 +1,4 @@
-import { Contract, Interface, getAddress } from "ethers";
+import { Contract, Interface, getAddress, keccak256 } from "ethers";
 
 const FACTORY_ABI = [
   "function isMarket(address) view returns (bool)",
@@ -133,6 +133,8 @@ export function createFuturesMarketChainReader({
         creationTransactionHash: receipt.hash.toLowerCase(),
         creationBlockNumber: receipt.blockNumber,
         creationBlockHash: receipt.blockHash.toLowerCase(),
+        factoryRuntimeCodeHash: keccak256(factoryCode).toLowerCase(),
+        marketRuntimeCodeHash: keccak256(marketCode).toLowerCase(),
         confirmations: currentBlock - receipt.blockNumber + 1
       };
     }
