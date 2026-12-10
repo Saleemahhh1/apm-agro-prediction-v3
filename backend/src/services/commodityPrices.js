@@ -38,8 +38,16 @@ const choosePeriod = series => {
   });
   return options[0].period;
 };
-const latestPoint = points => asArray(points)
-  .filter(point => Number.isFinite(Number(point.price_value)) && Number(point.price_value) > 0 && point.date)
+function isUsableObservationDate(value, currentDate) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === value &&
+    value <= currentDate;
+}
+
+const latestPoint = (points, currentDate) => asArray(points)
+  .filter(point => Number.isFinite(Number(point.price_value)) && Number(point.price_value) > 0 && isUsableObservationDate(point.date, currentDate))
   .sort((a,b) => String(b.date).localeCompare(String(a.date)))[0] || null;
 
 async function fetchJson(url, fetchImpl) {
@@ -95,7 +103,8 @@ function mergePriceObservations(pages) {
   return new Map([...bySeries].map(([uuid, observations]) => [uuid, [...observations.values()]]));
 }
 
-export async function getRegionalCommodityPrices({ country, state = "", currencyCode = "", fetchImpl = fetch }) {
+export async function getRegionalCommodityPrices({ country, state = "", currencyCode = "", fetchImpl = fetch, now = () => new Date() }) {
+  const currentDate = now().toISOString().slice(0, 10);
   const iso3 = COUNTRY_ISO3[country];
   if (!iso3) {
     return { country, currencyCode, source:"FAO GIEWS FPMA", updatedAt:null, commodities:COMMODITIES.map(item => ({ id:item.id,label:item.label,status:"unavailable",records:[],message:"This country is not currently mapped to the FAO market-price catalogue." })) };
@@ -161,7 +170,7 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
 
     const datapoints = mergePriceObservations(priceResults.flat());
     const records = selectedSeries.map(series => {
-      const point = latestPoint(datapoints.get(series.uuid));
+      const point = latestPoint(datapoints.get(series.uuid), currentDate);
       if (!point) return null;
       return {
         seriesUuid:series.uuid,
@@ -170,7 +179,7 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
         priceType:asText(series.price_type) || "Market price",
         price:Number(point.price_value),
         history:asArray(datapoints.get(series.uuid))
-          .filter(item => item.date && Number.isFinite(Number(item.price_value)) && Number(item.price_value) > 0)
+          .filter(item => isUsableObservationDate(item.date, currentDate) && Number.isFinite(Number(item.price_value)) && Number(item.price_value) > 0)
           .sort((a,b) => String(a.date).localeCompare(String(b.date)))
           .slice(-12)
           .map(item => ({ date:item.date, price:Number(item.price_value) })),
@@ -178,7 +187,7 @@ export async function getRegionalCommodityPrices({ country, state = "", currency
         unit:asText(series.measure_unit_label) || asText(series.measure_unit) || "unit not specified",
         date:point.date,
         periodicity:point.periodicity || choosePeriod(series),
-        source:asText(series.source) || "FAO GIEWS FPMA",
+        source:asText(series.source_name) || asText(series.source) || "FAO GIEWS FPMA",
         conversionFactor:Number.isFinite(Number(point.conversion_factor)) ? Number(point.conversion_factor) : null
       };
     }).filter(Boolean).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -302,7 +311,8 @@ function getGlobalUsdPrice(point, currency) {
   };
 }
 
-export async function getGlobalCommodityPrices({ fetchImpl = fetch } = {}) {
+export async function getGlobalCommodityPrices({ fetchImpl = fetch, now = () => new Date() } = {}) {
+  const currentDate = now().toISOString().slice(0, 10);
   const allSeries = await fetchAllPages(`${FPMA_BASE}/FpmaSerieInternational/?page_size=500`, fetchImpl);
   const commodities = [];
 
@@ -340,7 +350,7 @@ export async function getGlobalCommodityPrices({ fetchImpl = fetch } = {}) {
 
     const records = matches.map(series => {
       const points = asArray(datapoints.get(series.uuid))
-        .filter(point => point.date)
+        .filter(point => isUsableObservationDate(point.date, currentDate))
         .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
       const currency = asText(series.currency) || asText(series.currency_code);
       const latest = points.find(point => getGlobalUsdPrice(point,currency));
@@ -351,7 +361,7 @@ export async function getGlobalCommodityPrices({ fetchImpl = fetch } = {}) {
       const unit = latestUsd.unitBasis === "kg" ? "kg" : sourceUnit;
       const history = points
         .map(point => ({point,usd:getGlobalUsdPrice(point,currency)}))
-        .filter(item => item.usd && item.usd.unitBasis === latestUsd.unitBasis)
+        .filter(item => isUsableObservationDate(item.point.date, currentDate) && item.usd && item.usd.unitBasis === latestUsd.unitBasis)
         .sort((a,b)=>String(a.point.date).localeCompare(String(b.point.date)))
         .slice(-12)
         .map(item => ({date:item.point.date,priceUSD:item.usd.priceUSD}));
