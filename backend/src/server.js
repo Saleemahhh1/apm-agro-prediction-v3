@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import cors from "cors";
 import helmet from "helmet";
 import cookieParser from "cookie-parser";
+import rateLimit from "express-rate-limit";
 import { createAiRateLimiter } from "./middleware/aiRateLimit.js";
 import { connectDatabase } from "./config/db.js";
 import authRoutes from "./routes/auth.js";
