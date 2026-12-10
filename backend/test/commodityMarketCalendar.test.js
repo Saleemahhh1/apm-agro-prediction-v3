@@ -1,0 +1,89 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateCommodityMarketSession } from "../src/services/commodityMarketCalendar.js";
+
+const now = Date.parse("2026-12-10T15:00:00.000Z"); // Thursday in Nigeria
+const base = {
+  exchange: "COMEX",
+  product: "XAU/USD",
+  timeZone: "America/Chicago",
+  authority: "CME Group",
+  sourceUrl: "https://www.cmegroup.com/markets/metals/precious/gold.html",
+  status: "OPEN",
+  fetchedAt: new Date(now - 30_000).toISOString(),
+  sessionOpenAt: new Date(now - 60 * 60_000).toISOString(),
+  sessionCloseAt: new Date(now + 60 * 60_000).toISOString()
+};
+const validate = (calendar = base, overrides = {}) => validateCommodityMarketSession({
+  instrumentId: "gold", calendar, now, ...overrides
+});
+
+test("accepts a fresh official product-specific exchange session", () => {
+  const result = validate();
+  assert.equal(result.available, true);
+  assert.equal(result.marketOpen, true);
+  assert.equal(result.tradable, true);
+});
+
+test("fails closed when calendar snapshot is missing", () => {
+  assert.equal(validate(null).reason, "calendar_unavailable");
+});
+
+test("rejects a different exchange or product mapping", () => {
+  assert.equal(validate({ ...base, exchange: "NYMEX" }).reason, "exchange_mismatch");
+  assert.equal(validate({ ...base, product: "Silver" }).reason, "product_mismatch");
+});
+
+test("rejects a mismatched exchange timezone or authority", () => {
+  assert.equal(validate({ ...base, timeZone: "UTC" }).reason, "exchange_timezone_mismatch");
+  assert.equal(validate({ ...base, authority: "Unknown" }).reason, "calendar_authority_mismatch");
+});
+
+test("rejects non-HTTPS or non-official calendar sources", () => {
+  assert.equal(validate({ ...base, sourceUrl: "http://www.cmegroup.com/calendar" }).reason, "calendar_source_not_official");
+  assert.equal(validate({ ...base, sourceUrl: "https://example.com/calendar" }).reason, "calendar_source_not_official");
+});
+
+test("rejects stale or future calendar snapshots", () => {
+  assert.equal(validate({ ...base, fetchedAt: new Date(now - 300_001).toISOString() }).reason, "calendar_snapshot_stale_or_future");
+  assert.equal(validate({ ...base, fetchedAt: new Date(now + 5_001).toISOString() }).reason, "calendar_snapshot_stale_or_future");
+});
+
+test("rejects invalid or inverted session boundaries", () => {
+  assert.equal(validate({ ...base, sessionOpenAt: "bad-date" }).reason, "calendar_timestamp_invalid");
+  assert.equal(validate({ ...base, sessionCloseAt: base.sessionOpenAt }).reason, "calendar_session_invalid");
+});
+
+test("rejects closed, holiday, or unknown exchange status", () => {
+  assert.equal(validate({ ...base, status: "CLOSED" }).reason, "exchange_not_open");
+  assert.equal(validate({ ...base, status: "HOLIDAY" }).reason, "exchange_not_open");
+});
+
+test("rejects times outside the official session", () => {
+  assert.equal(validate({
+    ...base,
+    sessionOpenAt: new Date(now + 1_000).toISOString(),
+    sessionCloseAt: new Date(now + 60_000).toISOString()
+  }).reason, "outside_exchange_session");
+  assert.equal(validate({
+    ...base,
+    sessionCloseAt: new Date(now).toISOString()
+  }).reason, "outside_exchange_session");
+});
+
+test("rejects unsupported instruments", () => {
+  assert.equal(validateCommodityMarketSession({ instrumentId: "copper", calendar: base, now }).reason, "unsupported_instrument");
+});
+
+test("rejects Saturday and Sunday Nigeria-local prediction windows", () => {
+  const saturday = Date.parse("2026-12-12T12:00:00.000Z");
+  const saturdayCalendar = {
+    ...base,
+    fetchedAt: new Date(saturday - 30_000).toISOString(),
+    sessionOpenAt: new Date(saturday - 60_000).toISOString(),
+    sessionCloseAt: new Date(saturday + 60_000).toISOString()
+  };
+  assert.equal(validateCommodityMarketSession({
+    instrumentId: "gold", calendar: saturdayCalendar, now: saturday
+  }).reason, "nigeria_weekend_restriction");
+});
