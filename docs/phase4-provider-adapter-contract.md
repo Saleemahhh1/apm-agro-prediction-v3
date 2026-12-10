@@ -128,3 +128,13 @@ The product owner approved a deterministic server-side selection rule:
 **No numerical expiry buffer has been approved.** The target-date-before-last-trading-date test is only the minimum date eligibility gate; it does not establish adequate operational distance from expiry. Do not invent a buffer. A separately reviewed and owner-approved expiry-buffer decision remains a hard activation gate for live market creation/trading.
 
 This policy does not create or enable a market-creation route, contract resolver, provider adapter, or live trading. Existing catalog-only and fail-closed behavior remains unchanged.
+
+
+
+## Settlement-field contract clarification (2026-12-10)
+
+The approved APM reference is the official exchange daily settlement for the exact immutable contract month and target exchange trade date. Provider integration must therefore map a specifically identified settlement field, not merely a last trade, quote, close, nearby contract, or continuous series.
+
+Barchart public API documentation indicates that getQuote includes both last-trade fields and a separate settlement field, while getQuoteEod exposes a separate settlement field described as exchange-determined. getHistory OHLC close is not documented as settlement. These are candidate capabilities only; no production endpoint is selected until Barchart confirms exact contract-month lookup, final/corrected settlement semantics, availability for each product, and written APM rights for public display and prediction-market/on-chain reference use.
+
+The adapter's normalized settlement object must eventually include: exact provider instrument ID and contract month; exchange/product; target trade date; settlement value; currency/unit; explicit final/preliminary/corrected status; exchange publication timestamp; provider retrieval timestamp; source/response version; and mapping/rule version. Missing finality semantics, ambiguous contract mapping, unsupported product, delayed/unknown status, or absent licensing must fail closed. Do not infer finality from a non-null price or a successful HTTP response.
