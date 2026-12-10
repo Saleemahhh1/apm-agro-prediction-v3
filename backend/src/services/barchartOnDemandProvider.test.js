@@ -121,10 +121,27 @@ test("does not expose provider exceptions or credentials in returned errors", as
 });
 
 
-test("loads only server-side environment credentials and rejects malformed contract-map JSON", async () => {
-  const missing = createBarchartOnDemandProviderFromEnv({
-    BARCHART_ONDEMAND_API_KEY: "secret",
-    BARCHART_FUTURES_CONTRACTS_JSON: "{broken"
+test("loads server-only environment credentials and exact mappings; malformed JSON fails closed", async () => {
+  let calls = 0;
+  const malformed = createBarchartOnDemandProviderFromEnv({
+    env: {
+      BARCHART_ONDEMAND_API_KEY: "secret",
+      BARCHART_FUTURES_CONTRACTS_JSON: "{broken"
+    },
+    fetchImpl: async () => { calls += 1; return response(goodPayload); }
   });
-  assert.equal((await missing.getQuote("gold")).reason, "provider_not_configured");
+  assert.equal((await malformed.getQuote("gold")).reason, "provider_not_configured");
+  assert.equal(calls, 0);
+
+  const configured = createBarchartOnDemandProviderFromEnv({
+    env: {
+      BARCHART_ONDEMAND_API_KEY: "secret",
+      BARCHART_FUTURES_CONTRACTS_JSON: JSON.stringify({ gold: mapping })
+    },
+    fetchImpl: async () => { calls += 1; return response(goodPayload); }
+  });
+  const result = await configured.getQuote("gold");
+  assert.equal(result.available, true);
+  assert.equal(result.tradable, false);
+  assert.equal(calls, 1);
 });
