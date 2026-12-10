@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { validateCommodityMarketSession } from "../src/services/commodityMarketCalendar.js";
+import { TRADED_COMMODITY_MARKETS } from "../src/services/commodityMarketData.js";
 
 const now = Date.parse("2026-12-10T15:00:00.000Z"); // Thursday in Nigeria
 const base = {
@@ -41,9 +42,10 @@ test("rejects a mismatched exchange timezone or authority", () => {
   assert.equal(validate({ ...base, authority: "Unknown" }).reason, "calendar_authority_mismatch");
 });
 
-test("rejects non-HTTPS or non-official calendar sources", () => {
+test("rejects non-HTTPS, non-official, and lookalike calendar hosts", () => {
   assert.equal(validate({ ...base, sourceUrl: "http://www.cmegroup.com/calendar" }).reason, "calendar_source_not_official");
   assert.equal(validate({ ...base, sourceUrl: "https://example.com/calendar" }).reason, "calendar_source_not_official");
+  assert.equal(validate({ ...base, sourceUrl: "https://cmegroup.com.attacker.example/calendar" }).reason, "calendar_source_not_official");
   assert.equal(validate({ ...base, sourceUrl: "https://user@www.cmegroup.com/calendar" }).reason, "calendar_source_not_official");
   assert.equal(validate({ ...base, sourceUrl: "https://www.cmegroup.com:8443/calendar" }).reason, "calendar_source_not_official");
 });
@@ -117,5 +119,32 @@ test("rejects Saturday and Sunday Nigeria-local prediction windows", () => {
     assert.equal(validateCommodityMarketSession({
       instrumentId: "gold", calendar: weekendCalendar, now: weekend
     }).reason, "nigeria_weekend_restriction", weekendDate);
+  }
+});
+
+
+test("all four approved markets require their exact exchange, product, timezone, and authority mapping", () => {
+  const expected = {
+    gold: { exchange: "COMEX", product: "Gold Futures", timeZone: "America/Chicago", authority: "CME Group", sourceUrl: "https://www.cmegroup.com/" },
+    silver: { exchange: "COMEX", product: "Silver Futures", timeZone: "America/Chicago", authority: "CME Group", sourceUrl: "https://www.cmegroup.com/" },
+    brent: { exchange: "ICE Futures Europe", product: "Brent Crude Futures", timeZone: "Europe/London", authority: "ICE", sourceUrl: "https://www.ice.com/" },
+    wti: { exchange: "NYMEX", product: "WTI Crude Oil Futures", timeZone: "America/Chicago", authority: "CME Group", sourceUrl: "https://www.cmegroup.com/" }
+  };
+
+  assert.deepEqual(TRADED_COMMODITY_MARKETS.map(item => item.id), Object.keys(expected));
+  for (const [instrumentId, mapping] of Object.entries(expected)) {
+    const calendar = {
+      ...mapping,
+      status: "OPEN",
+      fetchedAt: new Date(now - 30_000).toISOString(),
+      sessionOpenAt: new Date(now - 60 * 60_000).toISOString(),
+      sessionCloseAt: new Date(now + 60 * 60_000).toISOString(),
+      breaksComplete: true,
+      breaks: []
+    };
+    const result = validateCommodityMarketSession({ instrumentId, calendar, now });
+    assert.equal(result.available, true, instrumentId);
+    assert.equal(result.exchange, mapping.exchange, instrumentId);
+    assert.equal(result.timeZone, mapping.timeZone, instrumentId);
   }
 });
