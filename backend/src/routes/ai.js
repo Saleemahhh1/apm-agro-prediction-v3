@@ -1,15 +1,17 @@
 import { Router } from "express";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { requestAssistantAnswer, validateAssistantQuestion } from "../services/aiAssistant.js";
+import { buildApprovedCommodityContext } from "../services/aiCommodityContext.js";
 
 /**
  * Creates the AI routes with server-side dependencies.
- * The production router below intentionally receives no provider until one
- * has been selected, reviewed, and explicitly configured.
+ * The production router intentionally receives no provider until one has
+ * been selected, reviewed, and explicitly configured.
  */
 export function createAiRouter({
   authMiddleware = requireAuth,
-  provider = null
+  provider = null,
+  contextBuilder = buildApprovedCommodityContext
 } = {}) {
   const router = Router();
 
@@ -24,11 +26,19 @@ export function createAiRouter({
     }
 
     try {
-      // Provider and approved-data retrieval are separate gated steps.
-      // Only server-side dependencies may supply a provider or context.
+      // Fail before fetching commodity data when no reviewed provider is configured.
+      if (typeof provider !== "function") {
+        const result = await requestAssistantAnswer({ question: validation.question, provider });
+        return res.json(result);
+      }
+
+      // The only profile input is req.user, populated by the real session middleware.
+      // Client-supplied profile, prices, source URLs and context are never forwarded.
+      const approvedContext = await contextBuilder({ user: req.user });
       const result = await requestAssistantAnswer({
         question: validation.question,
-        provider
+        provider,
+        approvedContext
       });
       return res.json(result);
     } catch (error) {
