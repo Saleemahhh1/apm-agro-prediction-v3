@@ -1,4 +1,4 @@
-import { keccak256 } from "ethers";
+import { keccak256, toUtf8Bytes } from "ethers";
 
 function bytesFromHex(value, field) {
   if (typeof value !== "string" || !/^0x(?:[0-9a-fA-F]{2})+$/.test(value)) {
@@ -54,10 +54,33 @@ export function createHardhatArtifactVerifier({ approvedArtifacts } = {}) {
 
   for (const [kind, config] of Object.entries(approvedArtifacts)) {
     const artifact = config?.artifact;
+    const buildInfo = config?.buildInfo;
     if (!artifact || typeof artifact !== "object" ||
         typeof artifact.contractName !== "string" ||
-        typeof artifact.sourceName !== "string") {
-      throw new TypeError(`Reviewed artifact metadata is missing for ${kind}.`);
+        typeof artifact.sourceName !== "string" ||
+        artifact.contractName !== config.expectedContractName ||
+        artifact.sourceName !== config.expectedSourceName) {
+      throw new TypeError(`Reviewed artifact metadata is missing or mismatched for ${kind}.`);
+    }
+    if (!buildInfo?.input?.sources?.[artifact.sourceName]?.content ||
+        !buildInfo?.output?.contracts?.[artifact.sourceName]?.[artifact.contractName]?.evm?.deployedBytecode) {
+      throw new TypeError(`Compiler build-info provenance is missing for ${kind}.`);
+    }
+    if (buildInfo.solcVersion !== config.expectedCompilerVersion) {
+      throw new Error(`COMPILER_VERSION_MISMATCH:${kind}`);
+    }
+    const sourceHash = keccak256(toUtf8Bytes(buildInfo.input.sources[artifact.sourceName].content));
+    if (sourceHash.toLowerCase() !== String(config.expectedSourceContentHash || "").toLowerCase()) {
+      throw new Error(`SOURCE_CONTENT_FINGERPRINT_MISMATCH:${kind}`);
+    }
+    const settingsHash = keccak256(toUtf8Bytes(JSON.stringify(buildInfo.input.settings || {})));
+    if (settingsHash.toLowerCase() !== String(config.expectedSettingsHash || "").toLowerCase()) {
+      throw new Error(`COMPILER_SETTINGS_FINGERPRINT_MISMATCH:${kind}`);
+    }
+    const compiled = buildInfo.output.contracts[artifact.sourceName][artifact.contractName].evm.deployedBytecode;
+    if (compiled.object.replace(/^0x/, "").toLowerCase() !== artifact.deployedBytecode.replace(/^0x/, "").toLowerCase() ||
+        JSON.stringify(compiled.immutableReferences || {}) !== JSON.stringify(artifact.immutableReferences || {})) {
+      throw new Error(`ARTIFACT_BUILD_INFO_MISMATCH:${kind}`);
     }
     if (hasReferences(artifact.deployedLinkReferences) || hasReferences(artifact.linkReferences)) {
       throw new TypeError(`Linked libraries are not supported for ${kind}; provide a reviewed linker-aware verifier.`);
@@ -69,11 +92,7 @@ export function createHardhatArtifactVerifier({ approvedArtifacts } = {}) {
       throw new Error(`ARTIFACT_FINGERPRINT_MISMATCH:${kind}`);
     }
     const normalizedTemplate = maskImmutableReferences(template, artifact.immutableReferences);
-    prepared.set(kind, {
-      contractName: artifact.contractName,
-      sourceName: artifact.sourceName,
-      normalizedTemplate
-    });
+    prepared.set(kind, { normalizedTemplate });
   }
 
   return async ({ contractKind, bytecode }) => {
