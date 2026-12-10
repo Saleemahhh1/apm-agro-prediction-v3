@@ -38,14 +38,20 @@ export async function buildApprovedCommodityContext({
   const commodities = (Array.isArray(converted?.commodities) ? converted.commodities : []).map(item => {
     const records = (Array.isArray(item.records) ? item.records : [])
       .slice(0, MAX_RECORDS_PER_COMMODITY)
-      .map(record => ({
+      .map(record => {
+        const originalPrice = finiteNumber(record.originalPrice) ?? finiteNumber(record.price);
+        const convertedPrice = finiteNumber(record.convertedPrice);
+        const originalCurrency = safeText(record.originalCurrency, 3).toUpperCase() || safeText(record.currency, 3).toUpperCase() || null;
+        const displayCurrency = safeText(record.displayCurrency, 3).toUpperCase() || null;
+        return {
         market: safeText(record.market) || "Market not specified",
         administrativeArea: safeText(record.administrativeArea) || null,
-        price: finiteNumber(record.price),
-        originalPrice: finiteNumber(record.originalPrice),
-        originalCurrency: safeText(record.originalCurrency, 3).toUpperCase() || safeText(record.currency, 3).toUpperCase() || null,
-        convertedPrice: finiteNumber(record.convertedPrice),
-        displayCurrency: safeText(record.displayCurrency, 3).toUpperCase() || null,
+        price: convertedPrice ?? finiteNumber(record.price),
+        currency: displayCurrency || originalCurrency,
+        originalPrice,
+        originalCurrency,
+        convertedPrice,
+        displayCurrency,
         unit: safeText(record.unit, 60) || "unit not specified",
         observationDate: safeText(record.date, 40) || null,
         periodicity: safeText(record.periodicity, 30) || null,
@@ -53,7 +59,8 @@ export async function buildApprovedCommodityContext({
         fxRate: finiteNumber(record.fxRate),
         fxDate: safeText(record.fxDate, 80) || null,
         fxProvider: safeText(record.fxProvider, 100) || null
-      }))
+      };
+      })
       .filter(record => record.price !== null && record.price > 0 && record.observationDate);
 
     return {
