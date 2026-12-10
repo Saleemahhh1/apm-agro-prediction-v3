@@ -10,6 +10,7 @@ import authRoutes from "./routes/auth.js";
 import marketRoutes from "./routes/market.js";
 import leaderboardRoutes from "./routes/leaderboard.js";
 import commodityRoutes from "./routes/commodities.js";
+import futuresRoutes from "./routes/futures.js";
 import { startLeaderboardIndexer } from "./services/leaderboardIndexer.js";
 
 const app = express();
@@ -77,6 +78,7 @@ app.get("/api/health", (_req, res) => {
 app.use("/api/market", rateLimit({ windowMs: 60 * 1000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false }), marketRoutes);
 app.use("/api/leaderboard", leaderboardRoutes);
 app.use("/api/commodities", rateLimit({ windowMs: 60 * 1000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false }), commodityRoutes);
+app.use("/api/futures", rateLimit({ windowMs: 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false }), futuresRoutes);
 
 const authActionLimiter = (windowMs, limit) => rateLimit({
   windowMs,
