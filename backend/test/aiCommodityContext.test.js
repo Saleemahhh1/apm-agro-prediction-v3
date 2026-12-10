@@ -77,3 +77,26 @@ test("AI context excludes invalid, non-positive and undated observations", async
   assert.equal(result.commodities[0].records.length, 1);
   assert.equal(result.commodities[0].records[0].price, 200);
 });
+
+test("AI context uses the converted price only with its verified display currency", async () => {
+  const result = await buildApprovedCommodityContext({
+    user: { country: "Nigeria", state: "Kano", currencyCode: "NGN" },
+    getRegionalPrices: async () => ({
+      commodities: [{
+        label: "Rice", records: [{
+          price: 2, currency: "USD", originalPrice: 2, originalCurrency: "USD",
+          convertedPrice: 3100, displayCurrency: "NGN", date: "2026-11-03",
+          source: "FAO GIEWS FPMA", unit: "kg", fxRate: 1550,
+          fxDate: "2026-11-03", fxProvider: "ExchangeRate-API"
+        }]
+      }]
+    }),
+    convertPrices: async data => data
+  });
+  const record = result.commodities[0].records[0];
+  assert.equal(record.price, 3100);
+  assert.equal(record.currency, "NGN");
+  assert.equal(record.originalPrice, 2);
+  assert.equal(record.originalCurrency, "USD");
+  assert.equal(record.fxRate, 1550);
+});
