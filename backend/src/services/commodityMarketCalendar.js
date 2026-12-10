@@ -1,19 +1,19 @@
 import { TRADED_COMMODITY_MARKETS } from "./commodityMarketData.js";
 
 const MARKET_BY_ID = new Map(TRADED_COMMODITY_MARKETS.map(item => [item.id, item]));
-const AUTHORITY_BY_EXCHANGE = Object.freeze({
-  COMEX: { name: "CME Group", host: "cmegroup.com" },
-  NYMEX: { name: "CME Group", host: "cmegroup.com" },
-  "ICE Futures Europe": { name: "ICE", host: "ice.com" }
-});
+
+// Opaque, process-local trust marker. JSON/client/cache objects cannot acquire
+// this identity merely by copying fields such as authority, sourceUrl or
+// breaksComplete. It is intentionally not exported. A future reviewed
+// exchange adapter must register a snapshot here only after fetching and
+// validating the official source payload and its complete product schedule.
+const VERIFIED_CALENDAR_SNAPSHOTS = new WeakSet();
 
 function unavailable(reason) {
   return { available: false, marketOpen: false, tradable: false, reason };
 }
 
 function timestamp(value) {
-  // Calendar adapters must normalize all timestamps to ISO-8601 UTC.
-  // Numeric epoch values are rejected because seconds/milliseconds may be ambiguous.
   if (typeof value !== "string" ||
       !/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]{1,3})?Z$/.test(value)) {
     return null;
@@ -31,10 +31,17 @@ function isNigeriaWeekend(epochMs) {
 }
 
 /**
- * Validate an official, product-specific exchange calendar snapshot.
- * This is intentionally an adapter boundary, not a fabricated trading-hours
- * table. A future CME/ICE adapter must obtain the schedule from the official
- * exchange and map its product-specific sessions into this envelope.
+ * Fail-closed exchange-session gate.
+ *
+ * A normalized object is not proof of an official exchange calendar. Until a
+ * reviewed server-side CME/ICE adapter fetches, parses, retains and verifies
+ * the original official payload, no snapshot is registered in the private
+ * WeakSet and this function cannot return tradable=true.
+ *
+ * Do not export a generic "mark trusted" helper. The eventual adapter must be
+ * implemented inside this trust boundary and must validate redirect/final
+ * host, source schema, exact product, timezone, sessions, holidays, early
+ * closes, all intraday breaks, publication/retrieval times and evidence hash.
  */
 export function validateCommodityMarketSession({
   instrumentId,
@@ -42,32 +49,26 @@ export function validateCommodityMarketSession({
   now = Date.now(),
   maxCalendarAgeMs = 5 * 60 * 1000
 } = {}) {
-  const market = MARKET_BY_ID.get(instrumentId);
-  if (!market) return unavailable("unsupported_instrument");
+  if (!MARKET_BY_ID.has(instrumentId)) return unavailable("unsupported_instrument");
   if (!calendar || typeof calendar !== "object") return unavailable("calendar_unavailable");
 
-  const authority = AUTHORITY_BY_EXCHANGE[market.exchange];
-  if (!authority) return unavailable("exchange_authority_unconfigured");
+  // Critical trust boundary: caller-supplied normalized envelopes always fail.
+  if (!VERIFIED_CALENDAR_SNAPSHOTS.has(calendar)) {
+    return unavailable("calendar_source_unverified");
+  }
+
+  // The following checks remain mandatory for any future internally
+  // registered snapshot. They are deliberately not a substitute for source
+  // authenticity or completeness verification.
+  const market = MARKET_BY_ID.get(instrumentId);
   if (calendar.exchange !== market.exchange) return unavailable("exchange_mismatch");
   if (calendar.product !== market.exchangeProduct) return unavailable("product_mismatch");
   if (calendar.timeZone !== market.exchangeTimeZone) return unavailable("exchange_timezone_mismatch");
-  if (calendar.authority !== authority.name) return unavailable("calendar_authority_mismatch");
-
-  let source;
-  try { source = new URL(calendar.sourceUrl); } catch { return unavailable("calendar_source_invalid"); }
-  const host = source.hostname.toLowerCase();
-  if (source.protocol !== "https:" || source.username || source.password || source.port ||
-      !(host === authority.host || host.endsWith("." + authority.host))) {
-    return unavailable("calendar_source_not_official");
-  }
 
   const fetchedAt = timestamp(calendar.fetchedAt);
   const sessionOpenAt = timestamp(calendar.sessionOpenAt);
   const sessionCloseAt = timestamp(calendar.sessionCloseAt);
   if (!fetchedAt || !sessionOpenAt || !sessionCloseAt) return unavailable("calendar_timestamp_invalid");
-  // The exchange adapter must explicitly provide every intraday break. Without
-  // this field, a broad session window could incorrectly allow trading during
-  // a daily maintenance break.
   if (calendar.breaksComplete !== true || !Array.isArray(calendar.breaks)) {
     return unavailable("calendar_breaks_unverified");
   }
@@ -98,16 +99,5 @@ export function validateCommodityMarketSession({
   if (breaks.some(item => now >= item.openAt && now < item.closeAt)) return unavailable("exchange_session_break");
   if (isNigeriaWeekend(now)) return unavailable("nigeria_weekend_restriction");
 
-  return {
-    available: true,
-    marketOpen: true,
-    tradable: true,
-    exchange: market.exchange,
-    product: market.exchangeProduct,
-    timeZone: market.exchangeTimeZone,
-    sessionOpenAt: new Date(sessionOpenAt).toISOString(),
-    sessionCloseAt: new Date(sessionCloseAt).toISOString(),
-    calendarFetchedAt: new Date(fetchedAt).toISOString(),
-    calendarAgeMs
-  };
+  return unavailable("calendar_adapter_not_configured");
 }
