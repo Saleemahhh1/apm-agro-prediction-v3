@@ -79,7 +79,7 @@ export async function buildApprovedCommodityContext({
           fxProvider: conversionIsVerified ? proposedFxProvider : null
         };
       })
-      .filter(record => record.price !== null && record.price > 0 && record.observationDate && record.source)
+      .filter(record => record.price !== null && record.price > 0 && /^[A-Z]{3}$/.test(record.currency || "") && record.observationDate && record.source)
       .slice(0, MAX_RECORDS_PER_COMMODITY);
 
     return {
