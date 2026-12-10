@@ -24,8 +24,8 @@ function validateMapping(instrumentId, mapping) {
     typeof mapping.unit === "string" && mapping.unit.trim().length > 0 &&
     typeof mapping.mappingVersion === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(mapping.mappingVersion) &&
     typeof mapping.expectedMonth === "string" && /^[A-Za-z0-9]{1,12}$/.test(mapping.expectedMonth) &&
-    typeof mapping.expectedYear === "string" && /^\\d{4}$/.test(mapping.expectedYear) &&
-    typeof mapping.expectedExpirationDate === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(mapping.expectedExpirationDate) &&
+    typeof mapping.expectedYear === "string" && /^\d{4}$/.test(mapping.expectedYear) &&
+    typeof mapping.expectedExpirationDate === "string" && /^\d{4}-\\d{2}-\\d{2}$/.test(mapping.expectedExpirationDate) &&
     typeof mapping.expectedLastTradingDay === "string" && mapping.expectedLastTradingDay.trim().length > 0 &&
     typeof mapping.providerUnitCode === "string" && mapping.providerUnitCode.trim().length > 0 &&
     typeof mapping.exchange === "string" && mapping.exchange.trim().length > 0 &&
