@@ -22,6 +22,7 @@ function validateMapping(instrumentId, mapping) {
     typeof mapping.contractId === "string" && mapping.contractId.trim().length > 0 &&
     typeof mapping.currency === "string" && /^[A-Z]{3}$/.test(mapping.currency) &&
     typeof mapping.unit === "string" && mapping.unit.trim().length > 0 &&
+    typeof mapping.mappingVersion === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(mapping.mappingVersion) &&
     typeof mapping.exchange === "string" && mapping.exchange.trim().length > 0 &&
     typeof mapping.exchangeProduct === "string" && mapping.exchangeProduct.trim().length > 0 &&
     (mapping.expectedName === undefined || (typeof mapping.expectedName === "string" && mapping.expectedName.trim().length > 0));
@@ -106,6 +107,7 @@ export function createBarchartOnDemandProvider({
             instrumentId,
             symbol: item.symbol,
             contractId: mapping.contractId,
+            mappingVersion: mapping.mappingVersion,
             exchange: mapping.exchange,
             exchangeProduct: mapping.exchangeProduct,
             price,
