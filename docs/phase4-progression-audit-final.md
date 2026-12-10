@@ -1,0 +1,160 @@
+# Phase 4 Progression Audit — Final Gate Report
+
+**Audit date:** 2026-12-10  
+**Application branch:** `feature/apm-commodity-intelligence-v2`  
+**Latest audited application commit before this report:** `84a83cbcea60bccb68289a657844f3f973db9898`  
+**Smart-contract branch:** `feature/phase4-market-trading-guard`  
+**Scope:** Read-only progression/security audit. No provider integration, live quote retrieval, staking activation, deployment, merge, or smart-contract edits.
+
+## Executive result
+
+**The progression audit is complete. Phase 4 is NOT approved for live trading/provider activation yet.**
+
+The safe read-only catalog and fail-closed validation boundary are in place. Existing agriculture/FAO and BNB/APM flows were inspected for separation and regression risk. The provider, exchange-calendar, licensing, exact-contract, and operational activation gates remain outstanding. The correct current behavior is to keep all four futures markets unavailable.
+
+## 1. Application branch and CI
+
+- Application feature branch was compared against `main`: 75 commits ahead, 0 behind at the time of this report.
+- `main` was not modified by this audit.
+- No merge or deployment was performed.
+- The CI run for commit `c5a246990f22cf69445054a7f8430c0083841cb0` completed with backend syntax/tests and frontend build all successful.
+- The additional audit documents are documentation-only commits. Their CI status must be checked after GitHub Actions has started/completed; do not infer a pass from the previous run.
+- Branch-protection administration could not be independently re-read in this audit due to GitHub integration permission restrictions. No repository protection settings were changed.
+
+## 2. Existing application regression boundary
+
+Inspected the futures route, quote/calendar validators, eligibility composition, and the existing agriculture pricing path and UI files during the progression audit.
+
+Confirmed design boundaries:
+- `GET /api/futures/catalog` is read-only and returns `catalog_only`.
+- The four futures entries are explicitly `available: false` and `tradable: false`.
+- The route exposes no live price and does not call a provider.
+- Futures UI is a separate dashboard screen using the existing API utility pattern.
+- FAO Global/Regional commodity-price flows remain separate from futures.
+- Existing BNB/APM pricing and smart-contract routes are outside the futures adapter boundary.
+- The stale-data UI changes are disclosure-only; stale data is not authorized for new predictions.
+- No changes were made to the existing FAO source selection, FX provenance, agriculture price calculations, BNB/APM pricing, authentication, or wallet flows in this audit.
+
+**Required final runtime regression before release:** exercise the deployed preview with a test account and verify agriculture global/regional prices, BNB/APM market views, login/session, wallet connection, market creation, positions, claims, and refunds. Source inspection and CI build are not substitutes for this end-to-end user-flow test.
+
+## 3. Quote validation — PASS as a fail-closed validator; adapter gate OPEN
+
+Verified current validator rejects:
+- Missing provider mapping.
+- Provider and exact-symbol mismatch.
+- Non-real-time quote mode.
+- Invalid, zero, negative, non-finite prices.
+- Invalid/non-UTC or ambiguous numeric timestamps.
+- Stale and future-dated quotes.
+- A quote without a separately confirmed open session.
+
+Important remaining adapter requirements:
+- The validator currently does not itself require a non-empty exact contract identifier, currency, unit, or mapping version.
+- It accepts an externally supplied `expectedSymbol`; the future server-side adapter must obtain this from a reviewed, immutable provider-to-contract mapping, never from a browser/client request.
+- The future adapter must normalize and verify timestamp units, contract month/expiry, currency, unit, quote mode, and contract identifier before the validator is called.
+- The current root labels `GC`, `SI`, `BRN`, and `CL` are product roots, not confirmed Barchart active-contract symbols.
+
+No validator relaxation is authorized to accommodate provider data.
+
+## 4. Calendar validation — PASS as a fail-closed validator; trusted source adapter gate OPEN
+
+Verified current calendar validator checks exchange, product, IANA timezone, authority label, HTTPS hostname family, UTC timestamps, snapshot freshness, session status, complete break declaration, break validity/overlap, current session bounds, and Nigeria weekend prohibition.
+
+Critical security boundary:
+- The validator does not fetch or cryptographically authenticate an exchange calendar.
+- A caller can construct a calendar object and claim `breaksComplete: true`; checking an official-looking hostname does not prove the response came from the exchange or that the payload is complete.
+- Therefore this validator is not, by itself, an official calendar integration. Only a trusted server-side adapter with documented source authenticity, effective-date schedule, product-specific sessions, breaks, holidays and early closes can supply the snapshot.
+- No client, route parameter, AI response, or arbitrary caller may be allowed to provide an authoritative calendar object or set market-open state.
+
+Until that trusted adapter exists, all futures markets must remain unavailable.
+
+## 5. Official product/calendar research — PASS for identity research; runtime schedule gate OPEN
+
+Official exchange references reviewed:
+- COMEX Gold (GC): https://www.cmegroup.com/markets/metals/precious/gold/specs
+- COMEX Silver (SI): https://www.cmegroup.com/markets/metals/precious/silver/specs
+- NYMEX WTI (CL): https://www.cmegroup.com/markets/energy/crude-oil/light-sweet-crude.contractSpecs.html
+- CME holiday and trading-hours schedules: https://www.cmegroup.com/trading-hours
+- ICE Futures Europe Brent (B / logical BRN): https://www.ice.com/products/219/Brent-Crude-Oil-Futures
+
+Findings:
+- Gold and Silver product specifications identify their respective roots and daily Globex maintenance break.
+- WTI is NYMEX CL, not ICE WTI (ICE WTI is a different product and must not be confused with the approved NYMEX WTI instrument).
+- CME's current holiday schedule includes product filtering, early/holiday schedules, and warns that schedules are subject to change and are usually finalized around two weeks before a holiday.
+- ICE Brent uses London-local time, has a Sunday evening reopen, and notes that US DST and UK BST differences can cause temporary trading-hour changes.
+- APM's independent Saturday/Sunday `Africa/Lagos` restriction overrides any Sunday exchange reopening.
+- The current public product pages are reference documentation, not an approved live machine-readable calendar feed.
+
+Do not hard-code a generic exchange timetable. Obtain and verify the official product-specific calendar source for each approved product before activation.
+
+## 6. Settlement/reference-price policy — BLOCKED pending product decision
+
+Official ICE Brent specifications describe a daily settlement as a weighted average during a designated two-minute period, and a final-contract cash-settlement option against the ICE Brent Index. These are not interchangeable with a live last-traded quote.
+
+Before any APM market can be created, the product owner must approve, per instrument:
+- The exact reference value (for example, a named exchange settlement or a precisely defined provider quote).
+- The source and publication timestamp.
+- The observation/market-close date and timezone.
+- What happens when the official settlement is not published, corrected, or unavailable.
+- The resolution evidence retained for admin review and on-chain resolution.
+
+AI must not resolve a market. Authorized admin/owner review and transaction submission remain required.
+
+## 7. Smart-contract pause/resume boundary — PASS by source inspection; on-chain operational proof pending
+
+Inspected the separate contract feature branch:
+- `placeBet` is protected by the trading-paused modifier.
+- The factory is the only caller allowed to change the market pause flag.
+- The factory allows a market creator or factory owner to pause.
+- Only the factory owner may resume.
+- `claim()` has no trading-pause modifier; claim and refund processing remains available after resolution while trading is paused.
+- Existing pause/size CI run `48445172416` completed successfully.
+
+This does not implement an off-chain oracle or automatic keeper. No verified calendar/quote service currently submits pause transactions. Automated pause execution, monitoring, retry/idempotency, alerting, key custody, and recovery runbooks remain unimplemented. Do not imply that the contracts automatically detect market closures or provider outages.
+
+No smart-contract code was changed in this audit.
+
+## 8. Data rights and Barchart onboarding — BLOCKED
+
+APM does not yet have a Barchart OnDemand account/API key or confirmed data entitlement. No provider request has been made and no credentials have been created.
+
+Before any live adapter:
+- Obtain written real-time entitlements for the four exact instruments.
+- Confirm public display and prediction-market/reference-price use rights.
+- Confirm retention/history, redistribution, derived-data/AI use, and automated pause/resume or settlement use rights as applicable.
+- Confirm exact provider symbols, active-contract selection, rollover rules, timestamps, quote modes, rate limits and service-level behavior.
+- Confirm any additional CME/ICE exchange agreements or fees.
+- Store credentials only in the backend secret manager. Never commit keys or expose them in browser bundles, logs, chat, or API responses.
+
+A trial key or successful API sample is not proof of data rights.
+
+## 9. Final acceptance matrix
+
+| Area | Audit result | Activation status |
+| --- | --- | --- |
+| Feature branch isolated from main | PASS | Safe to continue on branch |
+| Backend syntax/tests and frontend build (run at c5a2469) | PASS | Re-run after subsequent changes |
+| Read-only futures catalog | PASS | Keep catalog-only |
+| Quote validation rules | PASS as validator | Provider adapter not configured |
+| Calendar validation rules | PASS as validator | Trusted official source adapter absent |
+| FAO/BNB source separation | PASS by source inspection | Final deployed preview regression still required |
+| Exchange product identity research | PASS | Runtime calendars not approved |
+| Exact active contracts and rollover | BLOCKED | No trading |
+| Settlement/reference-price rules | BLOCKED | No market resolution configuration |
+| Smart-contract pause guard | PASS by source inspection and CI | Keeper/automation not implemented |
+| Provider legal rights/credentials | BLOCKED | No Barchart integration |
+| Full deployed preview end-to-end regression | PENDING | No release approval |
+| Production deployment/merge | NOT AUTHORIZED | Do not merge or deploy |
+
+## Final decision
+
+The **progression audit is complete**, but Phase 4 is **not production-ready**. The safe outcome is to preserve the current catalog-only behavior and proceed to the remaining controlled onboarding tasks only after the owner approves them.
+
+The next approved work sequence is:
+1. Complete the deployed preview end-to-end regression without touching production.
+2. Finalize the per-instrument reference-price and settlement policy.
+3. Obtain the exact official calendar feed/authenticity path and contract rollover evidence.
+4. With owner approval, open the APM Barchart account and request written entitlements/licensing.
+5. Implement the provider and calendar adapters on a separate feature branch, with tests and CI, while keeping live trading disabled until all gates pass.
+
+**No merge, deployment, live provider call, API credential, or contract change was performed by this audit.**
