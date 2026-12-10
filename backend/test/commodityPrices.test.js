@@ -478,3 +478,18 @@ test("global adapter excludes future-dated and malformed observations", async ()
   assert.equal(rice.records[0].priceUSD,100);
   assert.deepEqual(rice.records[0].history,[{date:"2026-12-10",priceUSD:100}]);
 });
+
+test("FX conversion rejects missing, malformed and future-dated reference timestamps", async () => {
+  const futureDate = new Date(Date.now() + 24 * 60 * 60 * 1000).toUTCString();
+  const input = {commodities:[{id:"rice",records:[{price:1200,currency:"NGN"}]}]};
+  const result = await convertRegionalPricesToCurrency(input,"CAD",{
+    fetchImpl:async()=>({ok:true,json:async()=>({
+      result:"success",time_last_update_utc:futureDate,rates:{CAD:0.001}
+    })})
+  });
+  const record = result.commodities[0].records[0];
+  assert.equal(result.fxStatus,"unavailable");
+  assert.equal(record.price,1200);
+  assert.equal(record.convertedPrice,null);
+  assert.equal(record.fxDate,null);
+});
