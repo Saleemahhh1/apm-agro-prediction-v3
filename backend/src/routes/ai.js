@@ -48,7 +48,8 @@ export function createAiRouter({
           message: "The APM AI Assistant is being securely configured. Please try again later."
         });
       }
-      console.error("APM AI assistant request failed:", error.message);
+      // Do not write provider/network error messages to logs; they may contain sensitive data.
+      console.error("APM AI assistant request failed.");
       return res.status(502).json({
         code: "AI_SERVICE_UNAVAILABLE",
         message: "The APM AI Assistant is temporarily unavailable."
