@@ -1,0 +1,111 @@
+# Phase 4 — Provider Adapter Contract
+
+## Status and scope
+
+This is a provider-neutral interface specification for the APM futures integration. It does not select a vendor, assert data rights, contain credentials, fetch live data, or enable trading. The existing quote and calendar validators remain the final fail-closed gates.
+
+The approved instruments remain Gold (COMEX), Silver (COMEX), Brent Crude Oil (ICE Futures Europe), and WTI Crude Oil (NYMEX). Existing FAO agriculture pricing and the BNB/APM market-price route are outside this adapter boundary.
+
+## Architecture boundary
+
+Use separate, replaceable adapters:
+
+1. **Quote adapter** — obtains a quote from a specifically approved provider and maps its exact provider instrument/contract to one approved APM instrument.
+2. **Calendar adapter** — obtains the official product-specific exchange schedule, including holidays, early closes, daylight-saving transitions, daily sessions, and all intraday breaks.
+3. **Eligibility service** — remains the only composition point. It validates the calendar first, then the quote against the verified open session.
+4. **Futures route** — calls the eligibility service and returns a safe unavailable response on any missing, invalid, stale, delayed, or unverified dependency.
+
+Do not let route handlers, frontend code, AI features, or arbitrary callers set `marketOpen: true`, select an unverified provider symbol, or bypass the eligibility service.
+
+## Canonical quote envelope
+
+A quote adapter may return only a normalized object with these fields:
+
+| Field | Requirement |
+| --- | --- |
+| `provider` | Exact configured provider identifier; never supplied by the client |
+| `symbol` | Exact provider symbol returned for the mapped instrument |
+| `instrumentId` | One of `gold`, `silver`, `brent`, `wti` |
+| `contract` | Exact contract identifier where applicable; never inferred from a root code |
+| `price` | Positive finite numeric value |
+| `currency` | Explicit ISO currency code where supplied |
+| `unit` | Explicit provider/exchange unit, such as troy ounce or barrel; do not infer |
+| `timestamp` | Normalized ISO-8601 UTC timestamp derived only after provider timestamp units are confirmed |
+| `mode` | Provider's documented quote mode, normalized without converting delayed/indicative values to real-time |
+| `receivedAt` | Adapter receipt time in ISO-8601 UTC |
+| `mappingVersion` | Version/identifier of the reviewed provider-to-exchange mapping |
+
+The adapter must reject an unknown timestamp unit, missing quote mode, ambiguous contract, unexpected currency/unit, symbol mismatch, non-finite or non-positive price, and provider response that cannot be mapped unambiguously. Never guess whether a numeric timestamp is seconds or milliseconds.
+
+The existing domain validator remains authoritative for provider identity, exact symbol, real-time mode, timestamp freshness, positive price, and verified open-session state. Do not loosen its allowlists to accommodate a provider response.
+
+## Contract and rollover mapping
+
+A root code (for example `GC`, `SI`, `BRN`, or `CL`) is not sufficient evidence of an active contract. Before enabling a mapping, record and independently verify:
+
+- Exchange and exact exchange product name.
+- Provider's exact symbol format and returned contract identifier.
+- Contract month/expiry and last-trade rules.
+- Active/nearby contract selection rule and rollover date/time.
+- Treatment of expiry, holidays, missing volume/open interest, and provider symbol changes.
+- Currency, quote unit, tick size, and any price scaling.
+- Mapping owner, review date, source documentation, and mapping version.
+
+Never silently roll a market from one contract to another. A missing or ambiguous active contract makes that instrument unavailable until the mapping is reviewed.
+
+## Canonical calendar envelope
+
+A calendar adapter must provide a product-specific snapshot containing:
+
+- Exchange and exact product identity.
+- Official authority and documented source reference.
+- Exchange IANA timezone.
+- Retrieval timestamp and effective trading date.
+- Explicit session status and session open/close timestamps with timezone.
+- Every intraday break, including a positive declaration that the break list is complete.
+- Holiday/early-close treatment for the effective date.
+- Source version or schedule identifier when the authority provides one.
+
+A successful HTTP response, HTTPS hostname, generic exchange hours page, or an incomplete schedule is not sufficient. The adapter must establish the official source and product-specific schedule. If a complete break list cannot be verified, return unavailable. Preserve the existing Nigeria weekend restriction using `Africa/Lagos`, independently of the exchange session.
+
+## Runtime and failure behavior
+
+- Apply bounded request timeouts and bounded retries; do not let a provider outage hang the API.
+- Validate provider response shape and size before normalization.
+- Do not log API keys, authorization headers, signed URLs, or full secret-bearing provider responses.
+- Keep credentials server-side in the approved secret store; never expose them to the browser.
+- Do not use a cached quote to authorize new predictions. A historical quote may be stored only with its original source, contract, mode, timestamp, and provenance, and must not be labelled live.
+- On timeout, rate limit, authentication failure, malformed payload, missing field, provider mismatch, delayed/indicative mode, stale quote, unverified calendar, closed session, break, or Nigeria weekend: return unavailable and do not permit new staking.
+- A provider failure must not affect FAO agriculture pricing, BNB/APM pricing, claims, refunds, or other existing flows.
+- Any future pause automation must use the existing authorized on-chain pause controls. Only the authorized factory owner may resume; a market creator's pause permission must not be widened.
+
+## Data rights and activation gate
+
+No production adapter may be enabled until APM has all of the following in writing:
+
+1. Valid provider credentials and explicit real-time entitlement for each required instrument.
+2. Rights for public display to APM users and use as a prediction-market/reference price.
+3. Rights for retention/history, redistribution, derived calculations, and any AI use, as applicable.
+4. Explicit permission and documented terms for automated pause/resume and any settlement/reference-price use.
+5. Confirmed exact symbols, contract selection, rollover, timestamp units, quote-mode semantics, currency, and units.
+6. Verified official calendar sources and product-specific session/break rules.
+
+A vendor listing, trial API key, successful sample response, or public website data does not establish these rights. Record the approval evidence and scope before enabling any live adapter.
+
+## Acceptance tests required before activation
+
+- Correct provider and exact symbol accepted; mismatches rejected.
+- Every approved instrument maps only to its reviewed exchange product and timezone.
+- Unknown/ambiguous active contract and rollover state rejected.
+- Seconds-versus-milliseconds timestamp ambiguity rejected until explicitly configured and tested.
+- Delayed, indicative, stale, future-dated, malformed, zero, negative, and non-finite quotes rejected.
+- Missing calendar, wrong authority/product/timezone, incomplete breaks, holiday, early close, intraday break, and closed session rejected.
+- Nigeria Saturday/Sunday restriction enforced.
+- Provider timeout, 429, 5xx, authentication failure, and malformed response fail closed without affecting existing FAO/BNB routes.
+- No provider secrets or raw credential-bearing payloads appear in API responses or logs.
+- New staking is blocked when unavailable; claims/refunds remain available.
+- Integration tests confirm existing agriculture and BNB/APM flows remain unchanged.
+
+## Current status
+
+The current Phase 4 quote/calendar modules are validators only. The read-only `GET /api/futures/catalog` endpoint lists the approved instruments as unavailable and exposes no price. This document defines the adapter contract; it does not implement a provider or calendar adapter. Live integration remains blocked pending documented entitlement, legal rights, exact contract mapping, and official calendar verification.
