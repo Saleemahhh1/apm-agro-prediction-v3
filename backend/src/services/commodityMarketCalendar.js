@@ -43,7 +43,7 @@ export function validateCommodityMarketSession({
   const authority = AUTHORITY_BY_EXCHANGE[market.exchange];
   if (!authority) return unavailable("exchange_authority_unconfigured");
   if (calendar.exchange !== market.exchange) return unavailable("exchange_mismatch");
-  if (calendar.product !== market.instrument) return unavailable("product_mismatch");
+  if (calendar.product !== market.exchangeProduct) return unavailable("product_mismatch");
   if (calendar.timeZone !== market.exchangeTimeZone) return unavailable("exchange_timezone_mismatch");
   if (calendar.authority !== authority.name) return unavailable("calendar_authority_mismatch");
 
@@ -75,7 +75,7 @@ export function validateCommodityMarketSession({
     marketOpen: true,
     tradable: true,
     exchange: market.exchange,
-    product: market.instrument,
+    product: market.exchangeProduct,
     timeZone: market.exchangeTimeZone,
     sessionOpenAt: new Date(sessionOpenAt).toISOString(),
     sessionCloseAt: new Date(sessionCloseAt).toISOString(),
