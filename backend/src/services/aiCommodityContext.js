@@ -51,8 +51,10 @@ export async function buildApprovedCommodityContext({
         const proposedFxRate = finiteNumber(record.fxRate);
         const proposedFxDate = safeText(record.fxDate, 80) || null;
         const proposedFxProvider = safeText(record.fxProvider, 100) || null;
+        const identityConversion = proposedFxRate === 1 && originalCurrency === currencyCode &&
+          proposedDisplayCurrency === currencyCode && proposedFxProvider === "identity";
         const conversionHasProvenance = proposedFxRate !== null && proposedFxRate > 0 &&
-          Boolean(proposedFxDate && proposedFxProvider);
+          Boolean(proposedFxProvider && (identityConversion || proposedFxDate));
         const conversionIsVerified = proposedConvertedPrice !== null && proposedConvertedPrice > 0 &&
           proposedDisplayCurrency === currencyCode && conversionHasProvenance;
         const sourcePrice = finiteNumber(record.price);
