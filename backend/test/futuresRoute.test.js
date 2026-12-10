@@ -22,6 +22,12 @@ test("Phase 4 futures catalog is read-only and fails closed until live adapters 
   assert.equal(payload.message.title, "Predictions Temporarily Unavailable");
   assert.match(payload.message.message, /temporarily disabled/);
   assert.deepEqual(payload.markets.map(market => market.id), ["gold", "silver", "brent", "wti"]);
+  assert.deepEqual(payload.markets.map(market => market.instrument), [
+    "GC (COMEX Gold Futures root; active contract unverified)",
+    "SI (COMEX Silver Futures root; active contract unverified)",
+    "BRN (ICE Brent Futures logical root; active contract unverified)",
+    "CL (NYMEX WTI Futures root; active contract unverified)"
+  ]);
 
   for (const market of payload.markets) {
     assert.equal(market.available, false, market.id);
