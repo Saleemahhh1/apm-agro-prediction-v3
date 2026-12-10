@@ -86,7 +86,7 @@ export function validateCommodityMarketQuote({
   // Adapters must normalize provider timestamps to ISO-8601 UTC only
   // after the provider's source timestamp and timezone semantics are verified.
   const isUtcIsoTimestamp = typeof quote.timestamp === "string" &&
-    /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(quote.timestamp);
+    /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]{1,3})?Z$/.test(quote.timestamp);
   const timestamp = isUtcIsoTimestamp ? Date.parse(quote.timestamp) : NaN;
   if (!Number.isFinite(timestamp) || timestamp <= 0) return unavailable("invalid_timestamp");
   if (!Number.isFinite(now) || !Number.isFinite(maxAgeMs) || maxAgeMs <= 0 ||
