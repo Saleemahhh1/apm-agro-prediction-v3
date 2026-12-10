@@ -187,7 +187,8 @@ test("rejects duplicate market identity if any frozen commercial or evidence fie
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
     tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress,
     deadline: input.onchainDeadline, feeBps: input.feeBps,
-    resolved: false, creationTransactionHash: input.creationTransactionHash
+    resolved: false, creationTransactionHash: input.creationTransactionHash,
+    ...chainMetadata()
   };
   const existing = { ...normalized, settlementCurrency: "EUR" };
   await assert.rejects(() => registerExistingFuturesMarket({
