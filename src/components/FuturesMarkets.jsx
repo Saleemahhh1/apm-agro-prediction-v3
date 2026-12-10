@@ -5,6 +5,24 @@ const FALLBACK_MESSAGE = {
   title: "Predictions Temporarily Unavailable",
   message: "We cannot verify a reliable market price at this time. Predictions for this market are temporarily disabled. Please check again later."
 };
+const APPROVED_MARKET_IDS = ["gold", "silver", "brent", "wti"];
+
+function isSafeCatalog(result) {
+  if (result?.status !== "catalog_only" || !Array.isArray(result.markets)) return false;
+  if (result.markets.length !== APPROVED_MARKET_IDS.length) return false;
+  if (!APPROVED_MARKET_IDS.every((id, index) => result.markets[index]?.id === id)) return false;
+  return result.markets.every(market =>
+    market &&
+    typeof market.label === "string" &&
+    typeof market.exchange === "string" &&
+    typeof market.exchangeProduct === "string" &&
+    typeof market.instrument === "string" &&
+    typeof market.exchangeTimeZone === "string" &&
+    market.available === false &&
+    market.tradable === false &&
+    !Object.prototype.hasOwnProperty.call(market, "price")
+  );
+};
 
 export default function FuturesMarkets() {
   const [catalog, setCatalog] = useState(null);
@@ -16,8 +34,8 @@ export default function FuturesMarkets() {
     setError("");
     try {
       const result = await authApi.futuresCatalog();
-      if (result?.status !== "catalog_only" || !Array.isArray(result.markets)) {
-        throw new Error("The futures catalog response could not be verified.");
+      if (!isSafeCatalog(result)) {
+        throw new Error("The futures catalog response failed its safety checks. Predictions remain unavailable.");
       }
       setCatalog(result);
     } catch (err) {
