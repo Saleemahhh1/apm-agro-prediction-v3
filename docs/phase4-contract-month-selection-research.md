@@ -2,7 +2,7 @@
 
 **Research date:** 2026-12-10  
 **Application branch:** `feature/apm-commodity-intelligence-v2`  
-**Status:** Exchange rule research only. No contract-month selection algorithm, expiry buffer, or market-creation policy is approved by this document.
+**Status:** Official expiry-rule research updated; nearest-eligible contract selection is owner-approved. Numerical expiry buffer, trusted production contract-master source, and market-creation activation remain unapproved.
 
 ## 1. Purpose and fixed boundary
 
@@ -23,7 +23,7 @@ Approved instruments remain exactly:
 | COMEX Gold (`GC`) | CME product specifications list monthly contracts for 26 consecutive months, plus June and December contracts in the nearest 72 months. | Trading terminates at 12:30 p.m. Central Time on the third-last business day of the contract month. | A generic monthly sequence is insufficient for distant months; use the exchange's current listed-contract master and expiration calendar. |
 | COMEX Silver (`SI`) | CME product specifications list monthly contracts for 26 consecutive months, plus July and December contracts in the nearest 60 months. | Trading terminates at 12:25 p.m. Central Time on the third-last business day of the contract month. | Silver has a different long-dated listing cycle and a different termination time from Gold. Do not reuse GC month-generation rules. |
 | ICE Brent (`B` / `BRN`) | ICE product specifications state up to 156 consecutive contract months, or as otherwise determined by the Exchange. | Trading ceases at the end of the designated settlement period on the last ICE Business Day of the second month preceding the relevant contract month. ICE gives March contract month → last Business Day of January as an example, with special Christmas/New Year preceding-business-day adjustment. | Contract expiry is materially earlier than the delivery month. The rule must use ICE Business Days and official expiry data, not a CME calendar. |
-| NYMEX WTI (`CL`) | CME's official product page confirms NYMEX WTI / CL and links to its interactive expiration calendar. | CME's public WTI fact card describes termination as the third business day before the 25th calendar day of the month preceding delivery, with special treatment when the 25th is not a business day and holiday adjustments. This fact card is dated 2012 and is **not sufficient by itself** as the production rule. | The exact current CL expiry date must be taken from a current official NYMEX/CME expiration schedule or rule source. Do not implement from the old fact card alone. |
+| NYMEX WTI (`CL`) | NYMEX Rulebook Chapter 200, Rule 200102.F states that trading ceases after the third business day prior to the 25th calendar day of the month preceding delivery; if the 25th is a non-business day, use the last business day preceding the 25th as the reference date and count back three business days. | Use the official per-contract CME expiration calendar and verify the rule text against the latest effective NYMEX rulebook revision. Do not rely on an old fact card or shorthand formula. |
 
 ## 3. Official sources
 
