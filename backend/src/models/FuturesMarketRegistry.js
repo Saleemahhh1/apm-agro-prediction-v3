@@ -19,6 +19,7 @@ const futuresMarketRegistrySchema = new mongoose.Schema({
   onchainDeadline: { type: Number, required: true, immutable: true, min: 1 },
   creatorAddress: { type: String, required: true, lowercase: true, trim: true, immutable: true },
   tokenAddress: { type: String, required: true, lowercase: true, trim: true, immutable: true },
+  treasuryAddress: { type: String, required: true, lowercase: true, trim: true, immutable: true },
   feeBps: { type: Number, required: true, immutable: true, min: 0, max: 1000 },
   creationTransactionHash: { type: String, required: true, lowercase: true, immutable: true, match: /^0x[a-f0-9]{64}$/ },
   creationBlockNumber: { type: Number, required: true, immutable: true, min: 0 },
