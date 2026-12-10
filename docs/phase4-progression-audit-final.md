@@ -160,3 +160,19 @@ The next approved work sequence is:
 5. Implement the provider and calendar adapters on a separate feature branch, with tests and CI, while keeping live trading disabled until all gates pass.
 
 **No merge, deployment, live provider call, API credential, or contract change was performed by this audit.**
+
+
+## 10. Owner decision update — contract-month selection (2026-12-10)
+
+After this audit report, the product owner approved the deterministic eligible-contract selection policy:
+
+- Use a trusted, reviewed server-side official contract master for the exact product.
+- For the specified target exchange trade date, reject any candidate with an unknown/ambiguous official last-trading date or a last-trading date on/before the target date.
+- Select the nearest remaining eligible listed contract month according to official contract-master / exchange expiry ordering.
+- Freeze and persist the exact contract identity/month, official expiry date, target trade date, source evidence, retrieval timestamp, and mapping/rule version as immutable market metadata.
+- If authoritative data is missing, stale, conflicting, ambiguous, or no candidate qualifies, block market creation. Never guess, synthesize, or substitute.
+- No automatic rollover or post-creation substitution is permitted.
+
+**Expiry buffer remains unresolved:** the owner has not approved a numerical minimum buffer. The date comparison above is a minimum eligibility check, not a safety guarantee for contracts close to expiry. No numerical value may be invented, and live market creation/trading remains blocked until expiry-risk policy and other activation gates are approved.
+
+This documentation update does not change the audit's executive outcome: Phase 4 is not production-ready; the futures catalog remains read-only, unavailable and non-tradable. No source code, provider integration, market-creation path, smart contract, merge, or deployment is authorized or changed by this decision.
