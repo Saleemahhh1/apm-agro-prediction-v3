@@ -78,9 +78,14 @@ export function createHardhatArtifactVerifier({ approvedArtifacts } = {}) {
       throw new Error(`COMPILER_SETTINGS_FINGERPRINT_MISMATCH:${kind}`);
     }
     const compiled = buildInfo.output.contracts[artifact.sourceName][artifact.contractName].evm.deployedBytecode;
-    if (compiled.object.replace(/^0x/, "").toLowerCase() !== artifact.deployedBytecode.replace(/^0x/, "").toLowerCase() ||
-        JSON.stringify(compiled.immutableReferences || {}) !== JSON.stringify(artifact.immutableReferences || {})) {
+    if (compiled.object.replace(/^0x/, "").toLowerCase() !== artifact.deployedBytecode.replace(/^0x/, "").toLowerCase()) {
       throw new Error(`ARTIFACT_BUILD_INFO_MISMATCH:${kind}`);
+    }
+    // Hardhat v2 artifacts do not expose immutableReferences at the artifact
+    // root. Solidity emits them in build-info output for the exact source.
+    const immutableReferences = compiled.immutableReferences || {};
+    if (!immutableReferences || typeof immutableReferences !== "object" || Array.isArray(immutableReferences)) {
+      throw new TypeError(`Compiler immutable references are malformed for ${kind}.`);
     }
     if (hasReferences(artifact.deployedLinkReferences) || hasReferences(artifact.linkReferences)) {
       throw new TypeError(`Linked libraries are not supported for ${kind}; provide a reviewed linker-aware verifier.`);
@@ -91,8 +96,8 @@ export function createHardhatArtifactVerifier({ approvedArtifacts } = {}) {
         keccak256(artifact.deployedBytecode).toLowerCase() !== pinnedHash.toLowerCase()) {
       throw new Error(`ARTIFACT_FINGERPRINT_MISMATCH:${kind}`);
     }
-    const normalizedTemplate = maskImmutableReferences(template, artifact.immutableReferences);
-    prepared.set(kind, { normalizedTemplate });
+    const normalizedTemplate = maskImmutableReferences(template, immutableReferences);
+    prepared.set(kind, { normalizedTemplate, immutableReferences });
   }
 
   return async ({ contractKind, bytecode }) => {
@@ -101,7 +106,7 @@ export function createHardhatArtifactVerifier({ approvedArtifacts } = {}) {
     let actual;
     try {
       actual = bytesFromHex(bytecode, "deployed bytecode");
-      actual = maskImmutableReferences(actual, approvedArtifacts[contractKind].artifact.immutableReferences);
+      actual = maskImmutableReferences(actual, expected.immutableReferences);
     } catch {
       return false;
     }
