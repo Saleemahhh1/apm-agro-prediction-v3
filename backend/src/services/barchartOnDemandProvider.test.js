@@ -10,6 +10,7 @@ const mapping = {
   exchangeProduct: "Gold Futures",
   currency: "USD",
   unit: "USD per troy ounce",
+  mappingVersion: "gold-contract-map-v1",
   expectedName: "Gold Dec 26"
 };
 const goodPayload = {
@@ -48,6 +49,9 @@ test("requests a single explicitly mapped contract via server-side POST and norm
   assert.equal(result.tradable, false);
   assert.equal(result.quote.symbol, "GCZ26");
   assert.equal(result.quote.contractId, "COMEX-GC-2026-12");
+  assert.equal(result.quote.mappingVersion, "gold-contract-map-v1");
+  assert.equal(result.quote.currency, "USD");
+  assert.equal(result.quote.unit, "USD per troy ounce");
   assert.equal(result.quote.price, 4200.5);
   assert.equal(result.quote.timestamp, "2026-12-10T15:59:58.000Z");
   assert.equal(request.options.method, "POST");
@@ -98,6 +102,15 @@ test("rejects invalid price, missing trade date, HTTP and provider response erro
     apiKey: "secret", mappings: { gold: mapping }, fetchImpl: async () => ({ ok: false })
   });
   assert.equal((await httpProvider.getQuote("gold")).reason, "provider_http_error");
+});
+
+test("requires an explicit reviewed mapping version", async () => {
+  const { mappingVersion, ...unversionedMapping } = mapping;
+  const provider = createBarchartOnDemandProvider({
+    apiKey: "secret", mappings: { gold: unversionedMapping },
+    fetchImpl: async () => { throw new Error("must not make request"); }
+  });
+  assert.equal((await provider.getQuote("gold")).reason, "provider_contract_mapping_unverified");
 });
 
 test("does not infer active symbols and rejects malformed contract mapping", async () => {
