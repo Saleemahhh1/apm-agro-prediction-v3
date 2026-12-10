@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createBarchartOnDemandProvider } from "./barchartOnDemandProvider.js";
+import { createBarchartOnDemandProvider, createBarchartOnDemandProviderFromEnv } from "./barchartOnDemandProvider.js";
 
 const mapping = {
   instrumentId: "gold",
@@ -122,7 +122,7 @@ test("does not expose provider exceptions or credentials in returned errors", as
 
 
 test("loads only server-side environment credentials and rejects malformed contract-map JSON", async () => {
-  const missing = createBarchartOnDemandProviderFromEnvForTest({
+  const missing = createBarchartOnDemandProviderFromEnv({
     BARCHART_ONDEMAND_API_KEY: "secret",
     BARCHART_FUTURES_CONTRACTS_JSON: "{broken"
   });
