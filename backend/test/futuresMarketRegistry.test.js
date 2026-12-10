@@ -219,3 +219,35 @@ test("blocks registration against a factory outside the configured allowlist", a
     expectedTokenAddress: input.tokenAddress
   }), /FACTORY_CONFIGURATION_MISMATCH/);
 });
+
+
+test("blocks registration when canonical creation or runtime bytecode evidence is missing", async () => {
+  const input = base();
+  const identity = {
+    chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
+    isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
+    tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress,
+    deadline: input.onchainDeadline, feeBps: input.feeBps,
+    resolved: false, creationTransactionHash: input.creationTransactionHash,
+    ...chainMetadata()
+  };
+  for (const [field, value, expected] of [
+    ["creationBlockNumber", -1, "CREATION_BLOCK_NUMBER_INVALID"],
+    ["creationBlockHash", "bad", "CREATIONBLOCKHASH_INVALID"],
+    ["factoryRuntimeCodeHash", "bad", "FACTORYRUNTIMECODEHASH_INVALID"],
+    ["marketRuntimeCodeHash", undefined, "MARKETRUNTIMECODEHASH_INVALID"]
+  ]) {
+    const resultIdentity = { ...identity, [field]: value };
+    await assert.rejects(() => registerExistingFuturesMarket({
+      input,
+      chainReader: { async readMarketIdentity() { return resultIdentity; } },
+      registryRepository: {
+        async findByIdentity() { return null; },
+        async createWithEvidence() { throw new Error("must not persist incomplete chain evidence"); }
+      },
+      expectedChainId: 97,
+      expectedFactoryAddress: input.factoryAddress,
+      expectedTokenAddress: input.tokenAddress
+    }), new RegExp(expected));
+  }
+});
