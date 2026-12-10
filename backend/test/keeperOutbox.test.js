@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildPauseActionKey } from "../src/services/keeperOutbox.js";
+import { buildPauseActionKey, buildPauseFailureTransition, KEEPER_MAX_ATTEMPTS } from "../src/services/keeperOutbox.js";
 
 const valid = {
   chainId: 97,
@@ -60,4 +60,30 @@ test("failure updates require the exact current worker fencing token and an unex
   assert.throws(() => buildPauseFailureFilter({
     actionId: "action-id", workerId: "worker-001", fencingToken: 7, now: new Date("invalid")
   }));
+});
+
+
+test("keeper retries use bounded exponential backoff and dead-letter at the attempt limit", () => {
+  const now = new Date("2026-12-10T10:00:00.000Z");
+  const first = buildPauseFailureTransition({ attempts: 1, retryable: true, now });
+  assert.equal(first.status, "QUEUED");
+  assert.equal(first.nextAttemptAt.toISOString(), "2026-12-10T10:00:30.000Z");
+
+  const second = buildPauseFailureTransition({ attempts: 2, retryable: true, now });
+  assert.equal(second.status, "QUEUED");
+  assert.equal(second.nextAttemptAt.toISOString(), "2026-12-10T10:01:00.000Z");
+
+  const exhausted = buildPauseFailureTransition({ attempts: KEEPER_MAX_ATTEMPTS, retryable: true, now });
+  assert.equal(exhausted.status, "DEAD_LETTER");
+  assert.equal(exhausted.deadLetteredAt, now);
+  assert.equal(exhausted.nextAttemptAt, null);
+});
+
+test("non-retryable keeper failures are terminal and invalid retry inputs are rejected", () => {
+  const now = new Date("2026-12-10T10:00:00.000Z");
+  assert.deepEqual(buildPauseFailureTransition({ attempts: 1, retryable: false, now }), {
+    status: "FAILED", nextAttemptAt: null, deadLetteredAt: null
+  });
+  assert.throws(() => buildPauseFailureTransition({ attempts: 0, retryable: true, now }));
+  assert.throws(() => buildPauseFailureTransition({ attempts: 1, retryable: "yes", now }));
 });
