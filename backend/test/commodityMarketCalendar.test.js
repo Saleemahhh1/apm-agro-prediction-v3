@@ -13,6 +13,7 @@ const base = {
   fetchedAt: new Date(now - 30_000).toISOString(),
   sessionOpenAt: new Date(now - 60 * 60_000).toISOString(),
   sessionCloseAt: new Date(now + 60 * 60_000).toISOString(),
+  breaksComplete: true,
   breaks: []
 };
 const validate = (calendar = base, overrides = {}) => validateCommodityMarketSession({
@@ -60,6 +61,7 @@ test("rejects invalid or inverted session boundaries", () => {
 test("requires a verified intraday-break schedule and rejects malformed or overlapping breaks", () => {
   const { breaks, ...withoutBreaks } = base;
   assert.equal(validate(withoutBreaks).reason, "calendar_breaks_unverified");
+  assert.equal(validate({ ...base, breaksComplete: false }).reason, "calendar_breaks_unverified");
   assert.equal(validate({ ...base, breaks: [{ openAt: "bad", closeAt: base.sessionCloseAt }] }).reason, "calendar_break_invalid");
   assert.equal(validate({ ...base, breaks: [
     { openAt: new Date(now - 10_000).toISOString(), closeAt: new Date(now + 10_000).toISOString() },
