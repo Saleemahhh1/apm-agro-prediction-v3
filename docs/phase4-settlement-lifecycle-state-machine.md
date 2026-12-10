@@ -144,7 +144,23 @@ The following must be researched and approved before implementation or activatio
 - Regression tests proving existing FAO/FPMA + FX, BNB/APM, authentication, wallet, market creation, claims and refunds are unchanged.
 - Manual owner review of the exact evidence package and user-facing unavailable behavior.
 
-## 11. Current disposition
+
+## 12. Contract compatibility audit — verified source-level constraints
+
+A source review of the isolated Solidity branch `feature/phase4-keeper-safety` found constraints that any later implementation must respect. These are observations of that branch's source, not claims about a deployed bytecode instance:
+
+- `MarketFactory.createMarket(question, deadline, feeBps)` creates the current generic binary market. It does not accept or persist a futures contract ID, contract month, exchange trade date, settlement source, evidence digest or policy version. The immutable futures identity described above therefore cannot be enforced on-chain by this factory version.
+- `PredictionMarket.deadline` is immutable and `placeBet` is permitted only before that timestamp and while `tradingPaused == false`. The application lifecycle must not assume that a backend cutoff alone closes on-chain staking. If early cutoff is required, a confirmed on-chain pause must be reconciled before the cutoff; a queued or submitted pause is not enough.
+- The factory's `resolveMarket` authorization in this branch permits either the market's `owner()` (the creator) or the Factory Owner. Therefore, the earlier role description saying Factory Owner is the sole resolver was too narrow. Any futures policy requiring Factory Owner-only resolution needs a separately reviewed contract change and tests; it cannot be imposed by documentation or backend checks alone.
+- The market's `refundMode` is set automatically only when the winning pool is zero at resolution. The current contract does not expose a general owner-triggered refund mode for provider outage, missing settlement, dispute, or unavailable reference. Such a refund policy is not implementable safely through the existing claim path without a contract design change.
+- `claim()` remains available only after `resolved == true`; normal claims pay winning positions, while the existing refund path pays each participant's recorded stakes only when the contract's no-winning-participant refundMode is set. Futures outage handling must not pretend that this is a general cancellation/refund facility.
+- `setMarketTradingPaused(false)` in the keeper branch is restricted to Factory Owner; creator/keeper can pause under their respective permissions. This is consistent with the approved Keeper rule, but it does not change the resolver authority above.
+
+**Required architecture decision:** Before any futures market can be created or activated, decide whether to (a) use the existing generic contract only with its current semantics and accept the limitations, or (b) design a separately versioned futures-capable contract that immutably binds the approved contract identity and settlement policy and safely supports the required lifecycle. No choice is made here. Do not retrofit or replace deployed contracts as part of this audit.
+
+The state machine above is an off-chain proposed domain model. It cannot claim stronger guarantees than the deployed contract enforces. In particular, `PAUSE_PENDING` blocks new actions only in the backend/UI until the chain confirms the pause; direct contract calls remain possible until then. If a market's deadline is reached first, the immutable on-chain deadline itself blocks further bets.
+
+## 13. Current disposition
 
 **DESIGNED — NOT IMPLEMENTED; ACTIVATION BLOCKED.**
 
