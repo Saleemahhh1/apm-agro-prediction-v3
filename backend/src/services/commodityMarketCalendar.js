@@ -12,7 +12,13 @@ function unavailable(reason) {
 }
 
 function timestamp(value) {
-  const parsed = typeof value === "number" ? value : Date.parse(value);
+  // Calendar adapters must normalize all timestamps to ISO-8601 UTC.
+  // Numeric epoch values are rejected because seconds/milliseconds may be ambiguous.
+  if (typeof value !== "string" ||
+      !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value)) {
+    return null;
+  }
+  const parsed = Date.parse(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
