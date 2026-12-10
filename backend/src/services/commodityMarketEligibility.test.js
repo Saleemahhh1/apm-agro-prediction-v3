@@ -13,6 +13,7 @@ const calendar = {
   fetchedAt: new Date(now - 30_000).toISOString(),
   sessionOpenAt: new Date(now - 60 * 60_000).toISOString(),
   sessionCloseAt: new Date(now + 60 * 60_000).toISOString(),
+  breaksComplete: true,
   breaks: []
 };
 const quote = {
@@ -44,6 +45,9 @@ test("allows eligibility only when both official session and quote validators pa
 
 test("fails closed when calendar is missing, closed, stale, or in a break", () => {
   assert.equal(evaluate({ calendar: null }).reason, "calendar_unavailable");
+  assert.equal(evaluate({ calendar: { ...calendar, breaksComplete: false } }).reason, "calendar_breaks_unverified");
+  const { breaksComplete, ...incompleteCalendar } = calendar;
+  assert.equal(evaluate({ calendar: incompleteCalendar }).reason, "calendar_breaks_unverified");
   assert.equal(evaluate({ calendar: { ...calendar, status: "CLOSED" } }).reason, "exchange_not_open");
   assert.equal(evaluate({ calendar: {
     ...calendar,
