@@ -71,7 +71,8 @@ function mockProvider(overrides = {}) {
 test("read-only chain adapter verifies exact generic factory, market and creation event", async () => {
   const reader = createFuturesMarketChainReader({
     provider: mockProvider(),
-    minimumConfirmations: 5
+    minimumConfirmations: 5,
+    verifyContractCode: async () => true
   });
   const identity = await reader.readMarketIdentity({
     chainId: 97,
@@ -105,11 +106,29 @@ test("read-only chain adapter rejects a receipt below configured finality", asyn
 test("read-only chain adapter rejects a different network", async () => {
   const provider = mockProvider();
   provider.getNetwork = async () => ({ chainId: 56n });
-  const reader = createFuturesMarketChainReader({ provider });
+  const reader = createFuturesMarketChainReader({ provider, verifyContractCode: async () => true });
   await assert.rejects(() => reader.readMarketIdentity({
     chainId: 97,
     factoryAddress,
     marketAddress,
     creationTransactionHash: txHash
   }), /CHAIN_ID_MISMATCH/);
+});
+
+
+test("chain adapter refuses to initialize without a deployed-bytecode verifier", () => {
+  assert.throws(() => createFuturesMarketChainReader({ provider: mockProvider() }), /bytecode verifier is required/);
+});
+
+test("chain adapter blocks bytecode that does not match reviewed artifacts", async () => {
+  const reader = createFuturesMarketChainReader({
+    provider: mockProvider(),
+    verifyContractCode: async ({ contractKind }) => contractKind === "MARKET_FACTORY"
+  });
+  await assert.rejects(() => reader.readMarketIdentity({
+    chainId: 97,
+    factoryAddress,
+    marketAddress,
+    creationTransactionHash: txHash
+  }), /DEPLOYED_BYTECODE_UNVERIFIED/);
 });
