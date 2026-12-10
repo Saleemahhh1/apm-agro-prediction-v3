@@ -55,7 +55,7 @@ test("delayed and end-of-day quotes are never tradable", () => {
 });
 
 test("zero, negative, malformed and non-finite prices are rejected", () => {
-  for (const price of [0, -1, "not-a-price", Infinity, NaN]) {
+  for (const price of [0, -1, "not-a-price", Infinity, NaN, true, false, null, {}, ""]) {
     assert.equal(validate(valid({ price })).reason, "invalid_price");
   }
 });
@@ -65,6 +65,11 @@ test("missing, malformed, stale and materially future timestamps are rejected", 
   assert.equal(validate(valid({ timestamp: "not-a-date" })).reason, "invalid_timestamp");
   assert.equal(validate(valid({ timestamp: new Date(now - 120_001).toISOString() })).reason, "stale_quote");
   assert.equal(validate(valid({ timestamp: new Date(now + 5_001).toISOString() })).reason, "timestamp_in_future");
+});
+
+test("invalid future-skew configuration fails closed", () => {
+  assert.equal(validate(valid(), { maxFutureSkewMs: NaN }).reason, "invalid_validation_clock");
+  assert.equal(validate(valid(), { maxFutureSkewMs: -1 }).reason, "invalid_validation_clock");
 });
 
 test("market closure or unknown calendar status fails closed", () => {
