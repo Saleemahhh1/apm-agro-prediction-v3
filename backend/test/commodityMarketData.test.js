@@ -63,6 +63,9 @@ test("zero, negative, malformed and non-finite prices are rejected", () => {
 test("missing, malformed, stale and materially future timestamps are rejected", () => {
   assert.equal(validate(valid({ timestamp: null })).reason, "invalid_timestamp");
   assert.equal(validate(valid({ timestamp: "not-a-date" })).reason, "invalid_timestamp");
+  assert.equal(validate(valid({ timestamp: now - 15_000 })).reason, "invalid_timestamp");
+  assert.equal(validate(valid({ timestamp: Math.floor((now - 15_000) / 1000) })).reason, "invalid_timestamp");
+  assert.equal(validate(valid({ timestamp: "2026-12-10T11:59:45-05:00" })).reason, "invalid_timestamp");
   assert.equal(validate(valid({ timestamp: new Date(now - 120_001).toISOString() })).reason, "stale_quote");
   assert.equal(validate(valid({ timestamp: new Date(now + 5_001).toISOString() })).reason, "timestamp_in_future");
 });
