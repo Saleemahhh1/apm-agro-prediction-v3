@@ -129,3 +129,35 @@ export function createBarchartOnDemandProvider({
     }
   });
 }
+
+
+/**
+ * Production configuration loader. Contract mappings are deliberately
+ * supplied as reviewed JSON in BARCHART_FUTURES_CONTRACTS_JSON; no root or
+ * continuous-contract symbol is guessed by this application.
+ */
+export function createBarchartOnDemandProviderFromEnv({
+  env = process.env,
+  fetchImpl = globalThis.fetch,
+  timeoutMs = 8_000
+} = {}) {
+  let mappings = {};
+  const rawMappings = env.BARCHART_FUTURES_CONTRACTS_JSON;
+  if (typeof rawMappings === "string" && rawMappings.trim()) {
+    try {
+      const parsed = JSON.parse(rawMappings);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        return createBarchartOnDemandProvider({ apiKey: null, fetchImpl, timeoutMs });
+      }
+      mappings = parsed;
+    } catch {
+      return createBarchartOnDemandProvider({ apiKey: null, fetchImpl, timeoutMs });
+    }
+  }
+  return createBarchartOnDemandProvider({
+    apiKey: env.BARCHART_ONDEMAND_API_KEY,
+    mappings,
+    fetchImpl,
+    timeoutMs
+  });
+}
