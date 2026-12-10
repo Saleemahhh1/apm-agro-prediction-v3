@@ -1,0 +1,115 @@
+# Phase 4 — Settlement / Reference-Price Research and Preview Regression Addendum
+
+**Research date:** 2026-12-10  
+**Application branch:** `feature/apm-commodity-intelligence-v2`  
+**Base branch head before this addendum:** `0474335e5b531a9bd9364cbc96076a7c8651ab91`  
+**Status:** Research and audit evidence only. This document does not approve trading, create a market, select a final product policy, connect a provider, or change application/contract behavior.
+
+## 1. Preview regression status
+
+The owner confirmed on 2026-12-10 that the latest Vercel Preview opened successfully and the visible application/dashboard flows appeared correct.
+
+Latest verified preview deployment:
+- URL: https://apm-agro-prediction-f2c93desa.vercel.app/
+- Branch: `feature/apm-commodity-intelligence-v2`
+- Commit: `0474335e5b531a9bd9364cbc96076a7c8651ab91`
+- Vercel state: `READY`
+
+This is recorded as **owner-confirmed visual/application smoke test**, not as an independently instrumented end-to-end test. The following individual transaction paths have not been independently verified from test-account evidence in this audit: login/session expiry, wallet signing, market creation, bet placement, claim/refund, and backend persistence. Do not upgrade this status to a full E2E PASS without test evidence.
+
+GitHub Actions CI run `48454021543` for commit `0474335e5b531a9bd9364cbc96076a7c8651ab91` completed successfully:
+- `backend-syntax`: SUCCESS (includes `node --check` and `npm test`)
+- `frontend-build`: SUCCESS
+
+No production deployment, merge, main-branch edit, provider call, credential creation, or contract edit was performed.
+
+## 2. Official daily settlement research
+
+The APM futures scope remains exactly:
+- Gold — COMEX, product root `GC`
+- Silver — COMEX, product root `SI`
+- Brent Crude Oil — ICE Futures Europe, physical code `B`, logical `BRN`
+- WTI Crude Oil — NYMEX, product root `CL`
+
+The official exchange's **daily settlement** is distinct from a live last trade, bid/ask midpoint, delayed quote, generic spot price, and final-expiry settlement/index. The four products do not share one common settlement window or methodology.
+
+| APM instrument | Official daily settlement reference reviewed | Published methodology/time window | Key implementation consequence |
+| --- | --- | --- | --- |
+| COMEX Gold (GC) | CME Gold Futures Daily Settlement Procedure | Active month uses Globex activity from 13:29:00–13:30:00 Eastern Time; VWAP is the first-tier method, with exchange-defined fallback tiers. | Must resolve a specific contract month and preserve the exchange's final published settlement, not substitute a live quote. |
+| COMEX Silver (SI) | CME Silver Futures Daily Settlement Procedure | Active month uses Globex activity from 13:24:00–13:25:00 Eastern Time; VWAP is the first-tier method, with exchange-defined fallback tiers. | Silver has its own window and tick precision; do not reuse Gold timing or rounding. |
+| NYMEX WTI (CL) | CME NYMEX Energy Futures Daily Settlement Procedure | Front-month CL uses Globex activity from 14:28:00–14:30:00 Eastern Time on normal days; expiry-day rules differ. | Expiry/rollover days need explicit handling; a generic active-root quote is not sufficient. |
+| ICE Brent (B / BRN) | ICE Brent Crude Futures product specification | Daily settlement is the weighted average of trades in the two-minute period beginning 19:28 London time. | Use `Europe/London` with DST-aware conversion and distinguish daily settlement from final ICE Brent Index cash settlement. |
+
+Official sources:
+- CME daily settlements overview: https://www.cmegroup.com/market-data/daily-settlements.html
+- CME Gold product specifications: https://www.cmegroup.com/markets/metals/precious/gold/specs
+- CME Gold daily settlement procedure: https://www.cmegroup.com/market-data/files/daily-settlements.html
+- CME Silver product specifications: https://www.cmegroup.com/markets/metals/precious/silver/specs
+- CME Silver settlement procedure (official CME filing attachment): https://www.cmegroup.com/market-regulation/rule-filings/2017/09/17-358_2.pdf
+- CME WTI daily settlement procedure: https://www.cmegroup.com/trading/energy/files/NYMEX_Energy_Futures_Daily_Settlement_Procedure.pdf
+- ICE Brent product specifications: https://www.ice.com/products/219/Brent-Crude-Oil-Futures
+- ICE Brent Index methodology (final cash settlement reference): https://www.ice.com/publicdocs/futures/ICE_Futures_Europe_Brent_Index.pdf
+- CME explanation of settlement reports and publication: https://www.cmegroup.com/trading/about-settlements.html
+
+### Important qualifications
+
+1. CME's settlement methodology has tiered fallback rules when a VWAP cannot be calculated. APM must consume the exchange's officially published settlement result; it must not attempt to recreate exchange settlement from a partial quote feed.
+2. The CME WTI document describes special rules on the final two trading days of the front month. APM must not assume the ordinary 14:28–14:30 window applies unchanged on expiry day.
+3. ICE Brent's daily settlement and ICE Brent Index final cash settlement are different values serving different purposes. Do not substitute the expiry index for a normal daily settlement, or vice versa.
+4. CME's public website states its displayed market data is reference-only and should not be used as validation against or a complement to its real-time MDP feed. A public webpage being readable does not grant API, redistribution, display, or prediction-market rights.
+5. The exact active contract month, vendor symbol, rollover schedule, currency, unit, tick precision, final publication status and correction state must be explicit in the provider adapter. Product roots `GC`, `SI`, `BRN`, and `CL` are not sufficient.
+6. All exchange windows must be interpreted in their official timezone and date context, with DST and holiday/early-close exceptions. APM's independent Saturday/Sunday `Africa/Lagos` restriction remains in force regardless of exchange reopening.
+
+## 3. Proposed common APM resolution framework — NOT YET APPROVED
+
+For consistency and auditability, the technical research supports considering this default:
+- Use the **official exchange-published daily settlement** for the exact named futures contract month and specified exchange trade date as the resolution reference.
+- At market creation, freeze the exact instrument, contract month, exchange, currency, unit, tick precision, target trade date, and the official source identifier. Do not silently roll an already-created APM market to another contract month.
+- Wait for the exchange's final/official settlement publication. Do not resolve from an intraday quote, last trade, delayed value, preliminary value, or stale cache.
+- Retain the raw source record or licensed source evidence, source publication timestamp, trade date, contract identifier, normalized value, currency/unit, methodology/version, retrieval timestamp, and any correction/republication history.
+- Require authorized admin/owner review and explicit on-chain resolution. AI may assist with explanation or evidence collation but must never decide or submit resolution.
+- If the official settlement is missing, delayed beyond a defined operational deadline, corrected, disputed, or unavailable under the vendor entitlement, keep the market unresolved/paused and escalate for review. Never invent a replacement value or silently fall back to a different source.
+- Define a documented correction window and dispute process before launch. If the exchange revises a settlement after APM resolution, the policy must specify whether the result is immutable, challengeable, or refundable; this is a product/legal decision and is not determined here.
+
+This is a **proposal for owner review**, not an approved market rule. No code may treat it as active until the owner explicitly approves the exact market wording, deadline, correction/dispute handling and resolution evidence rules.
+
+## 4. Open decisions required from product owner
+
+Before implementation can proceed beyond research, APM must decide:
+
+1. **Market question shape:** Are users predicting the official daily settlement for a fixed named contract month on a specified trade date, or another precisely defined outcome? Avoid vague wording such as “tomorrow's gold price”.
+2. **Contract selection:** Which exact listed contract month is selected for each market, and what is the rule for preventing market creation too close to expiry/rollover?
+3. **Settlement publication deadline:** How long after the exchange trade date does APM wait for the final official settlement before keeping the market unresolved and escalating?
+4. **Corrections/disputes:** What happens if the exchange republishes/corrects a settlement after APM has recorded or resolved it?
+5. **Unavailable reference:** Does an unresolved market remain paused pending official publication, or enter a refund path after a defined deadline? The existing contract's refund/claim behavior must be checked against the approved product rule before implementation.
+6. **Evidence and authority:** Which authorized admin role reviews the source evidence, and what evidence must be retained before the owner wallet submits the resolution transaction?
+
+Until these choices are approved, no settlement resolver, provider settlement endpoint, automated resolution, or market-creation enablement should be implemented.
+
+## 5. Provider, licensing and calendar gates remain closed
+
+APM still has no Barchart OnDemand account/API key or confirmed entitlement. The official exchange methodology research does not supply data redistribution or prediction-market rights.
+
+Before a Barchart adapter can be built or enabled, obtain written confirmation covering:
+- Real-time and official settlement data entitlements for all four exact contracts.
+- Public display and prediction-market/reference-price use rights.
+- Exact contract identifiers, active-month mapping and rollover behavior.
+- Timestamp and publication/finalization semantics, correction history, currency, units and tick sizes.
+- Historical retention, redistribution, derived-data/AI use and settlement/reference use.
+- Rate limits, outages, maintenance and service-level expectations.
+- Any additional CME/ICE exchange licensing or reporting requirements.
+
+A successful API sample or trial key is not legal permission. Credentials must remain in backend secrets and must never be committed or exposed to the frontend.
+
+The trusted official calendar adapter is also still absent. A normalized calendar object supplied by a caller, or a hostname check alone, is not proof of authenticity or completeness. Continue to fail closed and keep all four markets `available: false` and `tradable: false`.
+
+## 6. Safety and legacy-project boundary
+
+This work is documentation/research only:
+- No source code, existing agriculture/FAO flow, BNB/APM flow, authentication, wallet flow, or dashboard behavior was changed.
+- No smart contract was changed.
+- No provider credentials or external requests were used.
+- No merge or production deployment was performed.
+- The current catalog-only / unavailable state remains mandatory.
+
+**Next gate:** obtain the owner's explicit decisions in Section 4, then separately approve the exact implementation scope. Provider integration remains blocked until written data rights, exact contract mappings and trusted calendar-source evidence are obtained.
