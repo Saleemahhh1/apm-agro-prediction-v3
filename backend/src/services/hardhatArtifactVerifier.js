@@ -129,6 +129,7 @@ export function createPinnedHardhatArtifactVerifier({
     throw new TypeError("Reviewed artifact pins and provenance are required.");
   }
   if (!/^[a-f0-9]{40}$/.test(provenance.sourceCommit || "") ||
+      !/^[a-f0-9]{64}$/.test(provenance.artifactBundleSha256 || "") ||
       provenance.compilerVersion !== "0.8.20" ||
       provenance.hardhatVersion !== "2.30.0" ||
       !/^[a-f0-9]{64}$/.test(provenance.buildInfoSha256 || "") ||
