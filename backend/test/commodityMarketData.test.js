@@ -9,19 +9,19 @@ import {
 const now = Date.parse("2026-12-10T12:00:00.000Z");
 const valid = (overrides = {}) => ({
   provider: "Barchart",
-  symbol: "GCZ26",
+  symbol: "TEST-GOLD-CONTRACT-SYMBOL",
   price: 4200.5,
   timestamp: new Date(now - 15_000).toISOString(),
   mode: "R",
   currency: "USD",
-  contract: "GCZ26",
+  contract: "TEST-GOLD-CONTRACT-SYMBOL",
   ...overrides
 });
 const validate = (quote = valid(), overrides = {}) => validateCommodityMarketQuote({
   instrumentId: "gold",
   quote,
   expectedProvider: "Barchart",
-  expectedSymbol: "GCZ26",
+  expectedSymbol: "TEST-GOLD-CONTRACT-SYMBOL",
   marketOpen: true,
   now,
   ...overrides
