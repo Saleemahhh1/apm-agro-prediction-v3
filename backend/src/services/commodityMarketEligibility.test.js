@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { evaluateCommodityMarketEligibility } from "./commodityMarketEligibility.js";
 
-const now = Date.parse("2026-12-07T15:00:00.000Z"); // Monday in Africa/Lagos.
+const now = Date.parse("2026-12-07T15:00:00.000Z");
 const calendar = {
   exchange: "COMEX",
   product: "Gold Futures",
@@ -35,38 +35,43 @@ const evaluate = (overrides = {}) => evaluateCommodityMarketEligibility({
   ...overrides
 });
 
-test("allows eligibility only when both official session and quote validators pass", () => {
+test("blocks an otherwise valid-looking quote until an authenticated official calendar adapter exists", () => {
   const result = evaluate();
-  assert.equal(result.available, true);
-  assert.equal(result.tradable, true);
-  assert.equal(result.quote.price, 4200.5);
-  assert.equal(result.exchange, "COMEX");
+  assert.equal(result.available, false);
+  assert.equal(result.tradable, false);
+  assert.equal(result.reason, "calendar_source_unverified");
 });
 
-test("fails closed when calendar is missing, closed, stale, or in a break", () => {
+test("rejects missing calendar and every caller-supplied normalized calendar envelope", () => {
   assert.equal(evaluate({ calendar: null }).reason, "calendar_unavailable");
-  assert.equal(evaluate({ calendar: { ...calendar, breaksComplete: false } }).reason, "calendar_breaks_unverified");
-  const { breaksComplete, ...incompleteCalendar } = calendar;
-  assert.equal(evaluate({ calendar: incompleteCalendar }).reason, "calendar_breaks_unverified");
-  assert.equal(evaluate({ calendar: { ...calendar, status: "CLOSED" } }).reason, "exchange_not_open");
-  assert.equal(evaluate({ calendar: {
-    ...calendar,
-    breaks: [{ openAt: new Date(now - 5_000).toISOString(), closeAt: new Date(now + 5_000).toISOString() }]
-  } }).reason, "exchange_session_break");
-  assert.equal(evaluate({ calendar: { ...calendar, fetchedAt: new Date(now - 10 * 60_000).toISOString() } }).reason,
-    "calendar_snapshot_stale_or_future");
+  for (const candidate of [
+    calendar,
+    { ...calendar, status: "CLOSED" },
+    { ...calendar, breaksComplete: false },
+    { ...calendar, sourceUrl: "https://cmegroup.com.attacker.example/" },
+    { ...calendar, breaks: [{ openAt: "bad", closeAt: "bad" }] }
+  ]) {
+    const result = evaluate({ calendar: candidate });
+    assert.equal(result.available, false);
+    assert.equal(result.tradable, false);
+    assert.equal(result.reason, "calendar_source_unverified");
+  }
 });
 
-test("fails closed when quote is missing, delayed, stale, or mismatched", () => {
-  assert.equal(evaluate({ quote: null }).reason, "quote_unavailable");
-  assert.equal(evaluate({ quote: { ...quote, mode: "D" } }).reason, "quote_not_confirmed_real_time");
-  assert.equal(evaluate({ quote: { ...quote, timestamp: new Date(now - 180_000).toISOString() } }).reason, "stale_quote");
-  assert.equal(evaluate({ quote: { ...quote, symbol: "UNVERIFIED" } }).reason, "instrument_mismatch");
-});
-
-test("does not allow callers to bypass calendar validation with a marketOpen flag", () => {
-  const result = evaluate({ calendar: null, marketOpen: true });
+test("a caller cannot bypass the official-calendar trust boundary with marketOpen or quote fields", () => {
+  const result = evaluate({
+    calendar: null,
+    marketOpen: true,
+    quote: { ...quote, mode: "R", price: 999999 }
+  });
   assert.equal(result.available, false);
   assert.equal(result.tradable, false);
   assert.equal(result.reason, "calendar_unavailable");
+});
+
+test("unsupported instruments remain unavailable", () => {
+  const result = evaluate({ instrumentId: "copper" });
+  assert.equal(result.available, false);
+  assert.equal(result.tradable, false);
+  assert.equal(result.reason, "unsupported_instrument");
 });
