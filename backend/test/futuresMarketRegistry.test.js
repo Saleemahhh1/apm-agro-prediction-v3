@@ -3,6 +3,12 @@ import assert from "node:assert/strict";
 import { validateFuturesRegistryInput, registerExistingFuturesMarket } from "../src/services/futuresMarketRegistry.js";
 
 const addr = (n) => `0x${String(n).padStart(40, "0")}`;
+const chainMetadata = () => ({
+  creationBlockNumber: 100,
+  creationBlockHash: `0x${"c".repeat(64)}`,
+  factoryRuntimeCodeHash: `0x${"d".repeat(64)}`,
+  marketRuntimeCodeHash: `0x${"e".repeat(64)}`
+});
 const base = () => {
   const cutoff = new Date(Math.ceil((Date.now() + 60_000) / 1000) * 1000);
   const deadline = Math.floor(cutoff.getTime() / 1000);
@@ -75,7 +81,8 @@ test("registers only when the read-only on-chain identity exactly matches", asyn
         chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
         isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
         tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
-        resolved: false, creationTransactionHash: input.creationTransactionHash
+        resolved: false, creationTransactionHash: input.creationTransactionHash,
+        ...chainMetadata()
       };
     }
   };
@@ -90,6 +97,8 @@ test("registers only when the read-only on-chain identity exactly matches", asyn
   assert.equal(result.created, true);
   assert.equal(result.status, "REGISTERED_DORMANT");
   assert.equal(created.marketAddress, input.marketAddress.toLowerCase());
+  assert.equal(created.creationBlockNumber, 100);
+  assert.equal(created.marketRuntimeCodeHash, chainMetadata().marketRuntimeCodeHash);
   assert.equal(appended.length, 2);
   assert.equal(appended[0].evidenceType, "CONTRACT_MASTER");
   assert.equal(appended[1].evidenceType, "EXCHANGE_CALENDAR");
@@ -101,7 +110,8 @@ test("blocks creator, token, fee, deadline and resolved-state mismatches", async
     chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
     tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress, deadline: input.onchainDeadline, feeBps: input.feeBps,
-    resolved: false, creationTransactionHash: input.creationTransactionHash
+    resolved: false, creationTransactionHash: input.creationTransactionHash,
+    ...chainMetadata()
   };
   const repos = {
     registryRepository: { async findByIdentity() { return null; }, async createWithEvidence(v) { return v; } },
@@ -143,7 +153,7 @@ test("does not overwrite a conflicting registry identity", async () => {
 
 test("treats an exact duplicate registration as idempotent", async () => {
   const input = base();
-  const normalized = validateFuturesRegistryInput(input);
+  const normalized = { ...validateFuturesRegistryInput(input), ...chainMetadata(), status: "REGISTERED_DORMANT" };
   const identity = {
     chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
