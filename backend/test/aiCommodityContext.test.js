@@ -101,3 +101,46 @@ test("AI context uses the converted price only with its verified display currenc
   assert.equal(record.originalCurrency, "USD");
   assert.equal(record.fxRate, 1550);
 });
+
+
+test("AI context keeps original currency when converted values lack FX provenance", async () => {
+  const result = await buildApprovedCommodityContext({
+    user: { country: "Nigeria", state: "Kano", currencyCode: "NGN" },
+    getRegionalPrices: async () => ({
+      commodities: [{
+        label: "Rice", records: [{
+          price: 2, currency: "USD", originalPrice: 2, originalCurrency: "USD",
+          convertedPrice: 3100, displayCurrency: "NGN", date: "2026-11-03",
+          source: "FAO GIEWS FPMA", unit: "kg", fxRate: 1550
+        }]
+      }]
+    }),
+    convertPrices: async data => data
+  });
+  const record = result.commodities[0].records[0];
+  assert.equal(record.price, 2);
+  assert.equal(record.currency, "USD");
+  assert.equal(record.convertedPrice, null);
+  assert.equal(record.fxRate, null);
+});
+
+test("AI context filters invalid dates before applying the per-commodity record cap", async () => {
+  const records = [
+    { price: 1, date: "not-a-date", source: "FAO" },
+    { price: 2, date: "2026-02-30", source: "FAO" },
+    { price: 3, date: "2026-03", source: "FAO" },
+    { price: 4, date: "2026-11-01", source: "FAO" },
+    { price: 5, date: "2026-11-02", source: "FAO" },
+    { price: 6, date: "2026-11-03", source: "FAO" },
+    { price: 7, date: "2026-11-04", source: "FAO" }
+  ];
+  const result = await buildApprovedCommodityContext({
+    user: { country: "Nigeria", state: "Kano", currencyCode: "NGN" },
+    getRegionalPrices: async () => ({ commodities: [{ label: "Rice", records }] }),
+    convertPrices: async data => data
+  });
+  assert.deepEqual(
+    result.commodities[0].records.map(record => record.price),
+    [4, 5, 6]
+  );
+});
