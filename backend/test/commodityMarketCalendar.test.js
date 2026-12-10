@@ -50,6 +50,12 @@ test("rejects non-HTTPS, non-official, and lookalike calendar hosts", () => {
   assert.equal(validate({ ...base, sourceUrl: "https://www.cmegroup.com:8443/calendar" }).reason, "calendar_source_not_official");
 });
 
+test("rejects ambiguous numeric calendar timestamps", () => {
+  assert.equal(validate({ ...base, fetchedAt: now - 30_000 }).reason, "calendar_timestamp_invalid");
+  assert.equal(validate({ ...base, sessionOpenAt: now - 60 * 60_000 }).reason, "calendar_timestamp_invalid");
+  assert.equal(validate({ ...base, sessionCloseAt: now + 60 * 60_000 }).reason, "calendar_timestamp_invalid");
+});
+
 test("rejects stale or future calendar snapshots", () => {
   assert.equal(validate({ ...base, fetchedAt: new Date(now - 300_001).toISOString() }).reason, "calendar_snapshot_stale_or_future");
   assert.equal(validate({ ...base, fetchedAt: new Date(now + 5_001).toISOString() }).reason, "calendar_snapshot_stale_or_future");
