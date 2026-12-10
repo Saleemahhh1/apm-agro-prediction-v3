@@ -12,7 +12,8 @@ const base = {
   status: "OPEN",
   fetchedAt: new Date(now - 30_000).toISOString(),
   sessionOpenAt: new Date(now - 60 * 60_000).toISOString(),
-  sessionCloseAt: new Date(now + 60 * 60_000).toISOString()
+  sessionCloseAt: new Date(now + 60 * 60_000).toISOString(),
+  breaks: []
 };
 const validate = (calendar = base, overrides = {}) => validateCommodityMarketSession({
   instrumentId: "gold", calendar, now, ...overrides
@@ -54,6 +55,27 @@ test("rejects invalid or inverted session boundaries", () => {
   assert.equal(validate({ ...base, sessionCloseAt: base.sessionOpenAt }).reason, "calendar_session_invalid");
 });
 
+test("requires a verified intraday-break schedule and rejects malformed or overlapping breaks", () => {
+  const { breaks, ...withoutBreaks } = base;
+  assert.equal(validate(withoutBreaks).reason, "calendar_breaks_unverified");
+  assert.equal(validate({ ...base, breaks: [{ openAt: "bad", closeAt: base.sessionCloseAt }] }).reason, "calendar_break_invalid");
+  assert.equal(validate({ ...base, breaks: [
+    { openAt: new Date(now - 10_000).toISOString(), closeAt: new Date(now + 10_000).toISOString() },
+    { openAt: new Date(now).toISOString(), closeAt: new Date(now + 20_000).toISOString() }
+  ] }).reason, "calendar_break_overlap");
+});
+
+test("rejects trading during an official intraday maintenance break", () => {
+  const calendar = {
+    ...base,
+    breaks: [{
+      openAt: new Date(now - 10_000).toISOString(),
+      closeAt: new Date(now + 10_000).toISOString()
+    }]
+  };
+  assert.equal(validate(calendar).reason, "exchange_session_break");
+});
+
 test("rejects closed, holiday, or unknown exchange status", () => {
   assert.equal(validate({ ...base, status: "CLOSED" }).reason, "exchange_not_open");
   assert.equal(validate({ ...base, status: "HOLIDAY" }).reason, "exchange_not_open");
@@ -85,7 +107,8 @@ test("rejects Saturday and Sunday Nigeria-local prediction windows", () => {
       ...base,
       fetchedAt: new Date(weekend - 30_000).toISOString(),
       sessionOpenAt: new Date(weekend - 60_000).toISOString(),
-      sessionCloseAt: new Date(weekend + 60_000).toISOString()
+      sessionCloseAt: new Date(weekend + 60_000).toISOString(),
+      breaks: []
     };
     assert.equal(validateCommodityMarketSession({
       instrumentId: "gold", calendar: weekendCalendar, now: weekend
