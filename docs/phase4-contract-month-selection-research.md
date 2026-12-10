@@ -1,0 +1,95 @@
+# Phase 4 — Contract-Month Eligibility and Expiry Research
+
+**Research date:** 2026-12-10  
+**Application branch:** `feature/apm-commodity-intelligence-v2`  
+**Status:** Exchange rule research only. No contract-month selection algorithm, expiry buffer, or market-creation policy is approved by this document.
+
+## 1. Purpose and fixed boundary
+
+The owner has approved **Fixed Contract Month — No Automatic Rollover**. Each APM futures market must remain permanently bound to one exact listed contract month. This research examines how the four approved exchange products list contracts and define the end of trading so that a future deterministic eligibility policy can be designed.
+
+This document does **not** choose a contract month, set a minimum days-to-expiry buffer, authorize market creation, enable trading, or permit a provider integration. The existing catalog must continue to show all four markets as unavailable and non-tradable.
+
+Approved instruments remain exactly:
+- COMEX Gold Futures — `GC`
+- COMEX Silver Futures — `SI`
+- ICE Futures Europe Brent Crude Futures — physical `B`, logical `BRN`
+- NYMEX WTI Light Sweet Crude Oil Futures — `CL`
+
+## 2. Exchange-published listing and expiry facts
+
+| Product | Official listing information reviewed | Official trading termination / expiry information reviewed | Consequence |
+| --- | --- | --- | --- |
+| COMEX Gold (`GC`) | CME product specifications list monthly contracts for 26 consecutive months, plus June and December contracts in the nearest 72 months. | Trading terminates at 12:30 p.m. Central Time on the third-last business day of the contract month. | A generic monthly sequence is insufficient for distant months; use the exchange's current listed-contract master and expiration calendar. |
+| COMEX Silver (`SI`) | CME product specifications list monthly contracts for 26 consecutive months, plus July and December contracts in the nearest 60 months. | Trading terminates at 12:25 p.m. Central Time on the third-last business day of the contract month. | Silver has a different long-dated listing cycle and a different termination time from Gold. Do not reuse GC month-generation rules. |
+| ICE Brent (`B` / `BRN`) | ICE product specifications state up to 156 consecutive contract months, or as otherwise determined by the Exchange. | Trading ceases at the end of the designated settlement period on the last ICE Business Day of the second month preceding the relevant contract month. ICE gives March contract month → last Business Day of January as an example, with special Christmas/New Year preceding-business-day adjustment. | Contract expiry is materially earlier than the delivery month. The rule must use ICE Business Days and official expiry data, not a CME calendar. |
+| NYMEX WTI (`CL`) | CME's official product page confirms NYMEX WTI / CL and links to its interactive expiration calendar. | CME's public WTI fact card describes termination as the third business day before the 25th calendar day of the month preceding delivery, with special treatment when the 25th is not a business day and holiday adjustments. This fact card is dated 2012 and is **not sufficient by itself** as the production rule. | The exact current CL expiry date must be taken from a current official NYMEX/CME expiration schedule or rule source. Do not implement from the old fact card alone. |
+
+## 3. Official sources
+
+### COMEX Gold and Silver
+- Gold Futures contract specifications: https://www.cmegroup.com/markets/metals/precious/gold/specs
+- Silver Futures contract specifications: https://www.cmegroup.com/markets/metals/precious/silver/specs
+- CME Metals Product Guide (current listing/termination summary): https://www.cmegroup.com/markets/metals/metals-product-guide
+- CME Expiration Calendar: https://www.cmegroup.com/tools-information/calendars/expiration-calendar.html
+
+The current CME Metals Product Guide was crawled with a last-updated timestamp of 8 December 2026. Product-specific pages state the Gold and Silver listed-month patterns and their distinct termination times. The expiration calendar supports filtering by product/code and event type, including settlement, first/last trade and delivery dates.
+
+### ICE Brent
+- ICE Brent Crude Futures product specifications: https://www.ice.com/products/219/Brent-Crude-Oil-Futures
+- ICE expiry calendars: available through ICE's official product/market tools; a trusted machine-readable calendar feed and its authenticity method have not yet been established for APM.
+
+ICE's product specification states the contract-month expiry rule and its holiday adjustment. It also identifies the product's ICE Business Day calendar and the physical/logical product codes.
+
+### NYMEX WTI
+- CME NYMEX WTI product page: https://www.cmegroup.com/markets/energy/crude-oil/light-sweet-crude.contractSpecs.html
+- CME Expiration Calendar: https://www.cmegroup.com/tools-information/calendars/expiration-calendar.html
+- CME WTI fact card (historical reference only; dated 2012): https://www.cmegroup.com/trading/files/WTI-Fact-Card.pdf
+
+The current product page identifies the instrument as NYMEX WTI CL and exposes CME's interactive expiration calendar. The historical fact card contains a detailed expiry formula, but its age means the production implementation must reconcile it against current exchange rules, current expiration dates, and any later rule amendments before relying on it.
+
+## 4. Safe candidate framework — not yet approved
+
+A future server-side contract resolver should be based on the following controls:
+
+1. **Exchange-listed contract master only.** Retrieve exact listed contract identifiers and contract months from a trusted, reviewed exchange/provider source. Never synthesize a contract from a root code alone, accept a browser-supplied provider symbol, or infer listing availability from a generic month pattern.
+2. **Official expiry date per contract.** Store the official last-trading/termination date, exchange business-day calendar, source identifier, effective date, retrieval time, and mapping/rule version with the contract record.
+3. **Target-date eligibility.** A candidate contract must be listed and its official last-trading date must be checked against the market's intended exchange trade date and settlement process. The exact strictness of this comparison and any minimum buffer remain owner decisions.
+4. **Immutable binding.** At market creation, persist the exact contract identifier, month, exchange, product code, expiry date, settlement source, currency, unit, tick precision, and mapping version. Never roll or substitute after creation.
+5. **Fail closed.** If the source is missing/stale, the month is not listed, expiry is ambiguous, calendars disagree, or no eligible contract exists, refuse creation and leave the futures catalog unavailable. Do not silently choose the next month.
+6. **Human review for exceptional cases.** An authorized operator must review any exception; an automated resolver must not invent an alternative contract.
+
+This framework is an engineering recommendation, not a newly approved APM policy. In particular, it does not imply “always choose the nearest month” or “always choose the front month.” Those shortcuts can select a contract too close to expiry, select a month not listed for a particular product, or conflict with the fixed-contract promise.
+
+## 5. Decisions still required from the owner
+
+Before implementing contract selection or market creation, APM must explicitly decide:
+
+1. **Selection basis:** Should APM choose the nearest listed contract whose official last-trading date is after the intended target trade date, or should the product use a farther-out month?
+2. **Minimum expiry buffer:** How many exchange business days must remain between market creation (or target trade date) and the contract's last trading day? Should this differ across GC, SI, Brent and CL?
+3. **Creation window:** How far ahead may a market target date be set, and must the contract already be listed and confirmed at creation?
+4. **No eligible contract:** Should creation be blocked until a suitable contract month is listed, with no fallback/substitution?
+5. **Expiry-source conflict:** If provider contract master and official exchange calendar disagree, should the market remain unavailable pending manual review? Recommended safe default: yes.
+6. **Contract invalidation after creation:** If the exchange changes an expiry date or contract listing after a market is created, what owner-approved cancellation/refund path applies? The immutable contract binding still forbids silent replacement.
+
+No numerical buffer is proposed here because it would be an unapproved product-risk decision. APM should not select a value merely for implementation convenience.
+
+## 6. Implementation gates
+
+The following remain mandatory:
+- Current authoritative expiry calendar or official machine-readable expiry source for each product.
+- Verifiable authenticity and provenance for the source payload; HTTPS hostname checks alone are not authentication.
+- Exact provider symbol and contract-month mapping for each listed contract, confirmed against the vendor entitlement.
+- Written rights for APM's public display, prediction-market/reference-price use, storage and settlement use.
+- Owner approval of the selection algorithm, minimum buffer, creation window, and invalidation/refund behavior.
+- Separate implementation approval and tests before any market-creation path is added.
+
+Until these gates are met, do not add provider calls, contract-month resolver code, futures market creation, automated pause/resume, settlement resolution, or smart-contract changes.
+
+## 7. Legacy-project protection
+
+This work is documentation/research only:
+- No application source, FAO/FPMA pricing, FX conversion, BNB/APM flow, authentication, wallet behavior, UI, or smart contract was changed.
+- No provider account, API key, credential, or live data request was created.
+- No merge, production deployment, or main-branch edit was performed.
+- The catalog-only, unavailable, non-tradable state remains mandatory.
