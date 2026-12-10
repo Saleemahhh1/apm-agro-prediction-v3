@@ -44,6 +44,10 @@ export function verifyPauseReceiptEvidence({
   if (!sameAddress(receipt.to, action.factoryAddress)) {
     return { verified: false, reason: "transaction_factory_mismatch" };
   }
+  if (typeof action.transactionHash !== "string" ||
+      String(receipt.hash || "").toLowerCase() !== action.transactionHash.toLowerCase()) {
+    return { verified: false, reason: "transaction_hash_mismatch" };
+  }
   if (!Number.isSafeInteger(receipt.blockNumber) || receipt.blockNumber < 0 ||
       !Number.isSafeInteger(headBlock) || headBlock < receipt.blockNumber) {
     return { verified: false, reason: "confirmation_height_invalid" };
