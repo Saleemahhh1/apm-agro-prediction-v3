@@ -1,0 +1,112 @@
+// Separate, fail-closed domain layer for tradable non-agricultural commodity markets.
+// This module deliberately does not call providers or alter the FAO price services.
+// Exchange calendars and provider-specific symbol mappings must be supplied by
+// separately verified adapters before a market can become tradable.
+
+export const TRADED_COMMODITY_MARKETS = Object.freeze([
+  Object.freeze({
+    id: "gold",
+    label: "Gold",
+    instrument: "XAU/USD",
+    exchange: "COMEX",
+    exchangeTimeZone: "America/Chicago"
+  }),
+  Object.freeze({
+    id: "silver",
+    label: "Silver",
+    instrument: "XAG/USD",
+    exchange: "COMEX",
+    exchangeTimeZone: "America/Chicago"
+  }),
+  Object.freeze({
+    id: "brent",
+    label: "Brent Crude Oil",
+    instrument: "Brent Crude Oil Futures",
+    exchange: "ICE Futures Europe",
+    exchangeTimeZone: "Europe/London"
+  }),
+  Object.freeze({
+    id: "wti",
+    label: "WTI Crude Oil",
+    instrument: "WTI Crude Oil Futures",
+    exchange: "NYMEX",
+    exchangeTimeZone: "America/Chicago"
+  })
+]);
+
+const MARKET_BY_ID = new Map(TRADED_COMMODITY_MARKETS.map(item => [item.id, item]));
+const REAL_TIME_MODES = new Set(["R", "REAL_TIME", "REAL-TIME"]);
+
+function unavailable(reason) {
+  return { available: false, tradable: false, reason };
+}
+
+/**
+ * Validate a provider-neutral quote envelope.
+ *
+ * Required quote fields:
+ * provider, symbol, price, timestamp, mode
+ *
+ * expectedSymbol must come from a provider mapping verified against the
+ * exchange's exact contract specification. marketOpen must come from a
+ * separately validated exchange-calendar adapter. Missing either fails closed.
+ */
+export function validateCommodityMarketQuote({
+  instrumentId,
+  quote,
+  expectedProvider,
+  expectedSymbol,
+  marketOpen,
+  now = Date.now(),
+  maxAgeMs = 120_000,
+  maxFutureSkewMs = 5_000
+} = {}) {
+  if (!MARKET_BY_ID.has(instrumentId)) return unavailable("unsupported_instrument");
+  if (!quote || typeof quote !== "object") return unavailable("quote_unavailable");
+  if (!expectedProvider || !expectedSymbol) return unavailable("provider_mapping_unverified");
+  if (quote.provider !== expectedProvider) return unavailable("provider_mismatch");
+  if (typeof quote.symbol !== "string" || quote.symbol !== expectedSymbol) {
+    return unavailable("instrument_mismatch");
+  }
+  if (!REAL_TIME_MODES.has(String(quote.mode || "").trim().toUpperCase())) {
+    return unavailable("quote_not_confirmed_real_time");
+  }
+
+  const price = Number(quote.price);
+  if (!Number.isFinite(price) || price <= 0) return unavailable("invalid_price");
+
+  const timestamp = typeof quote.timestamp === "number"
+    ? quote.timestamp
+    : Date.parse(quote.timestamp);
+  if (!Number.isFinite(timestamp) || timestamp <= 0) return unavailable("invalid_timestamp");
+  if (!Number.isFinite(now) || !Number.isFinite(maxAgeMs) || maxAgeMs <= 0) {
+    return unavailable("invalid_validation_clock");
+  }
+  const ageMs = now - timestamp;
+  if (ageMs < -maxFutureSkewMs) return unavailable("timestamp_in_future");
+  if (ageMs > maxAgeMs) return unavailable("stale_quote");
+
+  if (marketOpen !== true) return unavailable("exchange_not_confirmed_open");
+
+  return {
+    available: true,
+    tradable: true,
+    instrument: MARKET_BY_ID.get(instrumentId),
+    quote: {
+      provider: quote.provider,
+      symbol: quote.symbol,
+      price,
+      currency: typeof quote.currency === "string" ? quote.currency : null,
+      timestamp: new Date(timestamp).toISOString(),
+      mode: String(quote.mode).trim().toUpperCase(),
+      contract: typeof quote.contract === "string" ? quote.contract : null
+    },
+    ageMs
+  };
+}
+
+/** Public-safe unavailable copy; never imply a cached/stale quote is tradable. */
+export const COMMODITY_MARKET_UNAVAILABLE_MESSAGE = Object.freeze({
+  title: "Predictions Temporarily Unavailable",
+  message: "We cannot verify a reliable market price at this time. Predictions for this market are temporarily disabled. Please check again later."
+});
