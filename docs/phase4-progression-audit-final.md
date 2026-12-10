@@ -94,7 +94,7 @@ Official ICE Brent specifications describe a daily settlement as a weighted aver
 On 2026-12-10, the product owner approved the core reference-price rule: use the official exchange-published daily settlement for a specific named futures contract month and a specified exchange trade date — not last trade, generic live quote, spot price, or delayed quote. The owner also approved **Fixed Contract Month — No Automatic Rollover**: every market is permanently bound to its exact selected listed contract month; no silent roll or substitution is allowed.
 
 The following operational decisions remain open before any APM market can be created or resolved:
-- Exact user-facing market wording and the deterministic eligible-contract-month selection / expiry cut-off rule (the no-rollover principle itself is approved).
+- Exact user-facing market wording and the operational creation window. The deterministic eligible-contract-month selection policy is now owner-approved in Sections 10 and 11; the numerical expiry buffer remains unresolved.
 - Official source identifier and publication/finalization deadline for each instrument.
 - What happens when the official settlement is not published, corrected, disputed, or unavailable.
 - The correction/dispute window and whether post-resolution exchange corrections can affect a resolved APM market.
@@ -142,7 +142,7 @@ A trial key or successful API sample is not proof of data rights.
 | FAO/BNB source separation | PASS by source inspection | Final deployed preview regression still required |
 | Exchange product identity research | PASS | Runtime calendars not approved |
 | Exact active contracts and rollover | BLOCKED | No trading |
-| Settlement reference + fixed-contract/no-rollover principles | APPROVED | Eligible-month algorithm, deadlines, disputes, evidence and resolver remain blocked |
+| Settlement reference + fixed-contract/no-rollover + eligible-month selection policy | APPROVED | Numerical expiry buffer, publication deadline, corrections/disputes, unavailable-reference/refund, evidence/authority, trusted source and resolver remain blocked |
 | Smart-contract pause guard | PASS by source inspection and CI | Keeper/automation not implemented |
 | Provider legal rights/credentials | BLOCKED | No Barchart integration |
 | Full deployed preview end-to-end regression | PENDING | No release approval |
@@ -154,7 +154,7 @@ The **progression audit is complete**, but Phase 4 is **not production-ready**. 
 
 The next approved work sequence is:
 1. Complete the deployed preview end-to-end regression without touching production.
-2. Finalize the remaining per-instrument settlement operations: contract-month/expiry selection, publication deadline, corrections/disputes, unavailable-reference/refund behavior, and evidence/authority.
+2. Finalize remaining per-instrument operations: numerical expiry-risk control, settlement publication/finalization SLA, corrections/disputes, unavailable-reference/refund behavior, evidence/authority, and creation/invalidation window. Contract-month selection policy itself is already approved.
 3. Obtain the exact official calendar feed/authenticity path and contract rollover evidence.
 4. With owner approval, open the APM Barchart account and request written entitlements/licensing.
 5. Implement the provider and calendar adapters on a separate feature branch, with tests and CI, while keeping live trading disabled until all gates pass.
