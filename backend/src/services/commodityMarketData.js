@@ -60,6 +60,10 @@ export function validateCommodityMarketQuote({
   quote,
   expectedProvider,
   expectedSymbol,
+  expectedContractId,
+  expectedCurrency,
+  expectedUnit,
+  expectedMappingVersion,
   marketOpen,
   now = Date.now(),
   maxAgeMs = 120_000,
@@ -67,11 +71,21 @@ export function validateCommodityMarketQuote({
 } = {}) {
   if (!MARKET_BY_ID.has(instrumentId)) return unavailable("unsupported_instrument");
   if (!quote || typeof quote !== "object") return unavailable("quote_unavailable");
-  if (!expectedProvider || !expectedSymbol) return unavailable("provider_mapping_unverified");
+  if (!expectedProvider || !expectedSymbol || !expectedContractId ||
+      typeof expectedCurrency !== "string" || !/^[A-Z]{3}$/.test(expectedCurrency) ||
+      typeof expectedUnit !== "string" || !expectedUnit.trim() ||
+      typeof expectedMappingVersion !== "string" ||
+      !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(expectedMappingVersion)) {
+    return unavailable("provider_mapping_unverified");
+  }
   if (quote.provider !== expectedProvider) return unavailable("provider_mismatch");
   if (typeof quote.symbol !== "string" || quote.symbol !== expectedSymbol) {
     return unavailable("instrument_mismatch");
   }
+  if (quote.contractId !== expectedContractId) return unavailable("contract_identity_mismatch");
+  if (quote.currency !== expectedCurrency) return unavailable("currency_mismatch");
+  if (quote.unit !== expectedUnit) return unavailable("unit_mismatch");
+  if (quote.mappingVersion !== expectedMappingVersion) return unavailable("mapping_version_mismatch");
   if (!REAL_TIME_MODES.has(String(quote.mode || "").trim().toUpperCase())) {
     return unavailable("quote_not_confirmed_real_time");
   }
@@ -107,10 +121,12 @@ export function validateCommodityMarketQuote({
       provider: quote.provider,
       symbol: quote.symbol,
       price,
-      currency: typeof quote.currency === "string" ? quote.currency : null,
+      contractId: quote.contractId,
+      currency: quote.currency,
+      unit: quote.unit,
+      mappingVersion: quote.mappingVersion,
       timestamp: new Date(timestamp).toISOString(),
-      mode: String(quote.mode).trim().toUpperCase(),
-      contract: typeof quote.contract === "string" ? quote.contract : null
+      mode: String(quote.mode).trim().toUpperCase()
     },
     ageMs
   };
