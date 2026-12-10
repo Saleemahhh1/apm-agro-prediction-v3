@@ -26,6 +26,10 @@ function validRegistry() {
     tokenAddress: "0x0000000000000000000000000000000000000004",
     feeBps: 200,
     creationTransactionHash: `0x${"a".repeat(64)}`,
+    creationBlockNumber: 123,
+    creationBlockHash: `0x${"b".repeat(64)}`,
+    factoryRuntimeCodeHash: `0x${"c".repeat(64)}`,
+    marketRuntimeCodeHash: `0x${"d".repeat(64)}`,
     sourceEvidenceHash: "b".repeat(64),
     sourceEvidenceUrl: "https://www.cmegroup.com/markets/metals/precious/gold.html",
     sourceRetrievedAt: new Date(),
@@ -45,6 +49,8 @@ test("futures registry schema accepts a complete immutable market binding", () =
   assert.equal(FuturesMarketRegistry.schema.path("marketAddress").options.immutable, true);
   assert.equal(FuturesMarketRegistry.schema.path("contractMonth").options.immutable, true);
   assert.equal(FuturesMarketRegistry.schema.path("settlementMethod").options.immutable, true);
+  assert.equal(FuturesMarketRegistry.schema.path("creationBlockHash").options.immutable, true);
+  assert.equal(FuturesMarketRegistry.schema.path("marketRuntimeCodeHash").options.immutable, true);
   const uniqueIndex = FuturesMarketRegistry.schema.indexes().find(([keys, options]) =>
     keys.chainId === 1 && keys.factoryAddress === 1 && keys.marketAddress === 1 && options.unique === true
   );
