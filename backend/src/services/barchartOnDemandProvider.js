@@ -23,6 +23,11 @@ function validateMapping(instrumentId, mapping) {
     typeof mapping.currency === "string" && /^[A-Z]{3}$/.test(mapping.currency) &&
     typeof mapping.unit === "string" && mapping.unit.trim().length > 0 &&
     typeof mapping.mappingVersion === "string" && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(mapping.mappingVersion) &&
+    typeof mapping.expectedMonth === "string" && /^[A-Za-z0-9]{1,12}$/.test(mapping.expectedMonth) &&
+    typeof mapping.expectedYear === "string" && /^\\d{4}$/.test(mapping.expectedYear) &&
+    typeof mapping.expectedExpirationDate === "string" && /^\\d{4}-\\d{2}-\\d{2}$/.test(mapping.expectedExpirationDate) &&
+    typeof mapping.expectedLastTradingDay === "string" && mapping.expectedLastTradingDay.trim().length > 0 &&
+    typeof mapping.providerUnitCode === "string" && mapping.providerUnitCode.trim().length > 0 &&
     typeof mapping.exchange === "string" && mapping.exchange.trim().length > 0 &&
     typeof mapping.exchangeProduct === "string" && mapping.exchangeProduct.trim().length > 0 &&
     (mapping.expectedName === undefined || (typeof mapping.expectedName === "string" && mapping.expectedName.trim().length > 0));
@@ -68,7 +73,7 @@ export function createBarchartOnDemandProvider({
         const body = new URLSearchParams({
           apikey: apiKey,
           symbols: mapping.symbol,
-          fields: "mode,lastPrice,tradeTimestamp,serverTimestamp,tradeDate,unitCode"
+          fields: "mode,lastPrice,tradeTimestamp,serverTimestamp,tradeDate,unitCode,month,year,expirationDate,lastTradingDay"
         });
         const response = await fetchImpl(API_URL, {
           method: "POST",
@@ -94,6 +99,12 @@ export function createBarchartOnDemandProvider({
         if (!timestamp) return unavailable("provider_trade_timestamp_invalid");
         if (mapping.expectedName && item.name !== mapping.expectedName) {
           return unavailable("provider_contract_name_mismatch");
+        }
+        if (item.month !== mapping.expectedMonth || String(item.year ?? "") !== mapping.expectedYear ||
+            item.expirationDate !== mapping.expectedExpirationDate ||
+            item.lastTradingDay !== mapping.expectedLastTradingDay ||
+            String(item.unitCode ?? "") !== mapping.providerUnitCode) {
+          return unavailable("provider_contract_metadata_mismatch");
         }
         if (typeof item.tradeDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(item.tradeDate)) {
           return unavailable("provider_trade_date_invalid");
