@@ -20,7 +20,7 @@ const quote = {
   provider: "verified-provider",
   symbol: "VERIFIED-GOLD-SYMBOL",
   price: 4200.5,
-  timestamp: now - 10_000,
+  timestamp: new Date(now - 10_000).toISOString(),
   mode: "R",
   currency: "USD",
   contract: "provider-confirmed-contract"
@@ -60,7 +60,7 @@ test("fails closed when calendar is missing, closed, stale, or in a break", () =
 test("fails closed when quote is missing, delayed, stale, or mismatched", () => {
   assert.equal(evaluate({ quote: null }).reason, "quote_unavailable");
   assert.equal(evaluate({ quote: { ...quote, mode: "D" } }).reason, "quote_not_confirmed_real_time");
-  assert.equal(evaluate({ quote: { ...quote, timestamp: now - 180_000 } }).reason, "stale_quote");
+  assert.equal(evaluate({ quote: { ...quote, timestamp: new Date(now - 180_000).toISOString() } }).reason, "stale_quote");
   assert.equal(evaluate({ quote: { ...quote, symbol: "UNVERIFIED" } }).reason, "instrument_mismatch");
 });
 
