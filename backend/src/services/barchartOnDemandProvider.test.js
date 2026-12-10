@@ -119,3 +119,12 @@ test("does not expose provider exceptions or credentials in returned errors", as
   assert.deepEqual(result, { available: false, tradable: false, reason: "provider_request_failed" });
   assert.equal(JSON.stringify(result).includes("top-secret"), false);
 });
+
+
+test("loads only server-side environment credentials and rejects malformed contract-map JSON", async () => {
+  const missing = createBarchartOnDemandProviderFromEnvForTest({
+    BARCHART_ONDEMAND_API_KEY: "secret",
+    BARCHART_FUTURES_CONTRACTS_JSON: "{broken"
+  });
+  assert.equal((await missing.getQuote("gold")).reason, "provider_not_configured");
+});
