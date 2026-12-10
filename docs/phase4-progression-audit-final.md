@@ -176,3 +176,16 @@ After this audit report, the product owner approved the deterministic eligible-c
 **Expiry buffer remains unresolved:** the owner has not approved a numerical minimum buffer. The date comparison above is a minimum eligibility check, not a safety guarantee for contracts close to expiry. No numerical value may be invented, and live market creation/trading remains blocked until expiry-risk policy and other activation gates are approved.
 
 This documentation update does not change the audit's executive outcome: Phase 4 is not production-ready; the futures catalog remains read-only, unavailable and non-tradable. No source code, provider integration, market-creation path, smart contract, merge, or deployment is authorized or changed by this decision.
+
+
+## 11. Official expiry-rule research update (2026-12-10)
+
+The subsequent official-source review now confirms:
+- Gold (GC) and Silver (SI) have distinct CME listing patterns and distinct termination times, both on the third-last business day of their contract month (Gold 12:30 CT; Silver 12:25 CT).
+- ICE Brent (B / BRN) has a product-specific expiry rule and an official per-contract expiry table publishing LTD/FSD.
+- NYMEX WTI (CL) is governed by NYMEX Rulebook Chapter 200, Rule 200102.F. Its wording must be implemented from the current effective rule and official per-contract expiry records; a simplified “four days before the 25th” formula is not approved.
+- CME's official expiration calendar can be filtered by product/code and event type, including Last Trade Date.
+
+This closes the research-level product rule identification task, but not the production source-adapter gate. The team still lacks a verified authenticated/licensed machine-readable contract-master feed and has not reconciled the WTI rulebook PDF revision against the latest effective rulebook publication. The exact expiry for each candidate contract must be sourced from the official per-contract exchange calendar, not computed from an unverified generic formula.
+
+The approved nearest-eligible-contract selection rule and immutable no-rollover binding remain the policy. Numerical expiry buffer, source authentication, provider data rights, creation window, post-creation invalidation/refund, settlement publication deadline/corrections, and implementation authorization remain open. Keep all futures catalog entries unavailable/non-tradable.
