@@ -160,7 +160,8 @@ test("treats an exact duplicate registration as idempotent", async () => {
     isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
     tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress,
     deadline: input.onchainDeadline, feeBps: input.feeBps,
-    resolved: false, creationTransactionHash: input.creationTransactionHash
+    resolved: false, creationTransactionHash: input.creationTransactionHash,
+    ...chainMetadata()
   };
   let createCalled = false;
   const result = await registerExistingFuturesMarket({
