@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Interface } from "ethers";
-import { createFuturesMarketChainReader } from "../src/services/futuresMarketChainReader.js";
+import { createFuturesMarketChainReader, createReviewedFuturesMarketChainReader } from "../src/services/futuresMarketChainReader.js";
 
 const factoryAddress = "0x0000000000000000000000000000000000000001";
 const marketAddress = "0x0000000000000000000000000000000000000002";
@@ -156,4 +156,14 @@ test("accepts contract-wallet creator when transaction sender differs from Marke
     creationTransactionHash: txHash
   });
   assert.equal(identity.creatorAddress, creatorAddress);
+});
+
+test("reviewed chain reader is wired to pinned artifacts and rejects unreviewed deployed bytecode", async () => {
+  const reader = createReviewedFuturesMarketChainReader({ provider: mockProvider() });
+  await assert.rejects(() => reader.readMarketIdentity({
+    chainId: 97,
+    factoryAddress,
+    marketAddress,
+    creationTransactionHash: txHash
+  }), /DEPLOYED_BYTECODE_UNVERIFIED/);
 });
