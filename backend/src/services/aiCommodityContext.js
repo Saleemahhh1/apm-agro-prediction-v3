@@ -18,6 +18,12 @@ function isIsoObservationDate(value) {
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
+function isValidFxDate(value) {
+  if (typeof value !== "string" || !value.trim()) return false;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) && parsed <= Date.now();
+}
+
 /**
  * Builds a bounded AI context from the signed-in user's own APM profile.
  * No client-supplied prices, sources, URLs, FX values or profile selectors are used.
@@ -54,7 +60,7 @@ export async function buildApprovedCommodityContext({
         const identityConversion = proposedFxRate === 1 && originalCurrency === currencyCode &&
           proposedDisplayCurrency === currencyCode && proposedFxProvider === "identity";
         const conversionHasProvenance = proposedFxRate !== null && proposedFxRate > 0 &&
-          Boolean(proposedFxProvider && (identityConversion || proposedFxDate));
+          Boolean(proposedFxProvider && (identityConversion || isValidFxDate(proposedFxDate)));
         const conversionIsVerified = proposedConvertedPrice !== null && proposedConvertedPrice > 0 &&
           proposedDisplayCurrency === currencyCode && conversionHasProvenance;
         const sourcePrice = finiteNumber(record.price);
