@@ -30,7 +30,7 @@ export function createFuturesMarketRegistryRepository({
             ...item,
             registryId: registry._id
           }));
-          await EvidenceModel.create(evidence, { session });
+          await EvidenceModel.create(evidence, { session, ordered: true });
           created = registry.toObject();
         });
       } finally {
