@@ -43,7 +43,7 @@ The official exchange's **daily settlement** is distinct from a live last trade,
 Official sources:
 - CME daily settlements overview: https://www.cmegroup.com/market-data/daily-settlements.html
 - CME Gold product specifications: https://www.cmegroup.com/markets/metals/precious/gold/specs
-- CME Gold daily settlement procedure: https://www.cmegroup.com/market-data/files/daily-settlements.html
+- CME Gold daily settlement procedure: https://www.cftc.gov/sites/default/files/filings/orgrules/23/08/rules0815235374.pdf
 - CME Silver product specifications: https://www.cmegroup.com/markets/metals/precious/silver/specs
 - CME Silver settlement procedure (official CME filing attachment): https://www.cmegroup.com/market-regulation/rule-filings/2017/09/17-358_2.pdf
 - CME WTI daily settlement procedure: https://www.cmegroup.com/trading/energy/files/NYMEX_Energy_Futures_Daily_Settlement_Procedure.pdf
