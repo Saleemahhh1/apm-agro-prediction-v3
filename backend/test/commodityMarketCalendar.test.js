@@ -5,7 +5,7 @@ import { validateCommodityMarketSession } from "../src/services/commodityMarketC
 const now = Date.parse("2026-12-10T15:00:00.000Z"); // Thursday in Nigeria
 const base = {
   exchange: "COMEX",
-  product: "XAU/USD",
+  product: "Gold Futures",
   timeZone: "America/Chicago",
   authority: "CME Group",
   sourceUrl: "https://www.cmegroup.com/markets/metals/precious/gold.html",
@@ -31,7 +31,7 @@ test("fails closed when calendar snapshot is missing", () => {
 
 test("rejects a different exchange or product mapping", () => {
   assert.equal(validate({ ...base, exchange: "NYMEX" }).reason, "exchange_mismatch");
-  assert.equal(validate({ ...base, product: "Silver" }).reason, "product_mismatch");
+  assert.equal(validate({ ...base, product: "Silver Futures" }).reason, "product_mismatch");
 });
 
 test("rejects a mismatched exchange timezone or authority", () => {
