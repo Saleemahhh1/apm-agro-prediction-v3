@@ -150,3 +150,32 @@ The current official NYMEX Rulebook index lists Chapter 200 (Light Sweet Crude O
 Official current navigation: https://www.cmegroup.com/rulebook/NYMEX/ . Official per-contract calendar: https://www.cmegroup.com/tools-information/calendars/expiration-calendar.html . The calendar supports product/code and Last Trade Date filtering. Neither public page alone establishes an authenticated, licensed machine-readable contract-master feed for APM.
 
 No formula-based expiry calculator should be implemented for any of the four instruments in this phase. The approved selection service must consume verified per-contract official expiry records; it must not synthesize listings or dates from generic monthly patterns.
+
+
+## Expiry-risk buffer research and current decision (2026-12-10)
+
+### What official exchange rules establish
+
+The official product specifications establish listing conventions and the last-trading/termination date for each exact product; they do not prescribe an APM-style minimum distance between a prediction's target trade date and the contract's last-trading date.
+
+- COMEX Gold (GC): CME's current product specification states termination at 12:30 p.m. CT on the third-last business day of the delivery month. Source: https://www.cmegroup.com/markets/metals/precious/gold/specs
+- COMEX Silver (SI): CME's current product specification states termination at 12:25 p.m. CT on the third-last business day of the contract month, with its own listed-month pattern. Source: https://www.cmegroup.com/markets/metals/precious/silver/specs
+- ICE Brent (B / logical BRN): ICE states trading ceases at the end of the designated settlement period on the last ICE Business Day of the second month preceding the contract month, with special Christmas/New Year adjustments. The official expiry detail table supplies per-contract LTD/FSD records. Sources: https://www.ice.com/products/219/Brent-Crude-Oil-Futures and https://www.ice.com/products/219/brent-crude-futures/expiry
+- NYMEX WTI (CL): The official product page identifies CL as the benchmark WTI contract and links to CME's interactive expiration calendar. NYMEX Rule 200102.F has historically specified the third business day before the 25th calendar day of the month preceding delivery, with a special adjustment when the 25th is not a business day. The public rule text previously reviewed is an older rulebook PDF; the exact effective rule text and per-contract CME expiry record must be reconciled before any production calculation. Sources: https://www.cmegroup.com/markets/energy/wti-crude-oil-futures.contractSpecs.html and https://www.cmegroup.com/tools-information/calendars/expiration-calendar.html
+
+CME's expiration calendar can filter by product/code and event type, including Last Trade Date and Settlement Date. It is a useful official reference, but the interactive public page is not itself proof of an authenticated, licensed, machine-readable production feed.
+
+### Risk conclusion
+
+No official exchange rule establishes a universal 5-, 10-, or 15-day APM buffer. The exchanges define contract expiry; APM must independently decide its risk tolerance. A calendar-day count is especially unsuitable as a universal rule because the four products have different listing cycles, expiry conventions, business-day calendars, and settlement windows.
+
+The existing strict gate (official LTD must be later than the target exchange trade date) is necessary but not sufficient to demonstrate adequate liquidity, settlement availability, or operational recovery time. It must not be described as a completed expiry-risk control.
+
+### Safe alternatives for owner review (not approved or implemented)
+
+1. Per-product minimum exchange-business-session buffer: require the target trade date to be earlier than LTD by a separately approved number of official product business sessions. This is measurable and calendar-aware, but each product's threshold still needs evidence and owner approval.
+2. Contract-month exclusion rule: exclude the nearest/expiring listed contract and select a later eligible listed month. This is easier to explain but is only an ordinal proxy; it does not prove liquidity or a sufficient time gap and may select a thinly traded month.
+3. Evidence-based liquidity + time-to-expiry gate: require both a minimum remaining business-session distance and verified liquidity/volume/open-interest evidence for the exact contract. This is more robust but needs licensed data, documented thresholds, and reliable historical evidence.
+4. No live activation until evidence exists: keep contract selection informational/catalog-only and block creation/trading until a product-specific buffer or equivalent risk control is approved and tested. This is the current safe state.
+
+No alternative above is owner-approved. Do not invent thresholds, silently change the existing selection policy, or enable market creation. Continue to block live activation until the owner approves a measurable per-product control and its source/evidence requirements.
