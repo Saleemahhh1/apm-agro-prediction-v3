@@ -97,7 +97,7 @@ test("blocks creator, token, fee, deadline and resolved-state mismatches", async
     resolved: false, creationTransactionHash: input.creationTransactionHash
   };
   const repos = {
-    registryRepository: { async findByIdentity() { return null; }, async create(v) { return v; } },
+    registryRepository: { async findByIdentity() { return null; }, async createWithEvidence(v) { return v; } },
   };
   for (const [field, value, expected] of [
     ["creatorAddress", addr(9), "CREATOR_MISMATCH"],
