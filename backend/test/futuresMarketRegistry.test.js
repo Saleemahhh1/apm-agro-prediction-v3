@@ -139,3 +139,53 @@ test("does not overwrite a conflicting registry identity", async () => {
     expectedChainId: 97, expectedTokenAddress: input.tokenAddress
   }), /REGISTRY_IDENTITY_CONFLICT/);
 });
+
+
+test("treats an exact duplicate registration as idempotent", async () => {
+  const input = base();
+  const normalized = validateFuturesRegistryInput(input);
+  const identity = {
+    chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
+    isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
+    tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress,
+    deadline: input.onchainDeadline, feeBps: input.feeBps,
+    resolved: false, creationTransactionHash: input.creationTransactionHash
+  };
+  let createCalled = false;
+  const result = await registerExistingFuturesMarket({
+    input,
+    chainReader: { async readMarketIdentity() { return identity; } },
+    registryRepository: {
+      async findByIdentity() { return normalized; },
+      async createWithEvidence() { createCalled = true; throw new Error("must not create duplicate"); }
+    },
+    expectedChainId: 97,
+    expectedTokenAddress: input.tokenAddress
+  });
+  assert.equal(result.created, false);
+  assert.equal(result.status, "REGISTERED_DORMANT");
+  assert.equal(createCalled, false);
+});
+
+test("rejects duplicate market identity if any frozen commercial or evidence field differs", async () => {
+  const input = base();
+  const normalized = validateFuturesRegistryInput(input);
+  const identity = {
+    chainId: 97, factoryAddress: input.factoryAddress, marketAddress: input.marketAddress,
+    isRegistered: true, marketFactory: input.factoryAddress, creatorAddress: input.creatorAddress,
+    tokenAddress: input.tokenAddress, factoryTokenAddress: input.tokenAddress,
+    deadline: input.onchainDeadline, feeBps: input.feeBps,
+    resolved: false, creationTransactionHash: input.creationTransactionHash
+  };
+  const existing = { ...normalized, settlementCurrency: "EUR" };
+  await assert.rejects(() => registerExistingFuturesMarket({
+    input,
+    chainReader: { async readMarketIdentity() { return identity; } },
+    registryRepository: {
+      async findByIdentity() { return existing; },
+      async createWithEvidence() { throw new Error("must not mutate existing record"); }
+    },
+    expectedChainId: 97,
+    expectedTokenAddress: input.tokenAddress
+  }), /REGISTRY_IDENTITY_CONFLICT/);
+});
