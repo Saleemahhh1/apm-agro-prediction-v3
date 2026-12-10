@@ -15,7 +15,7 @@ function timestamp(value) {
   // Calendar adapters must normalize all timestamps to ISO-8601 UTC.
   // Numeric epoch values are rejected because seconds/milliseconds may be ambiguous.
   if (typeof value !== "string" ||
-      !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(value)) {
+      !/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:[.][0-9]{1,3})?Z$/.test(value)) {
     return null;
   }
   const parsed = Date.parse(value);
