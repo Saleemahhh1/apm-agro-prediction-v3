@@ -108,8 +108,7 @@ export async function markPauseConfirmed({ actionId, transactionHash, now = new 
   ).lean();
 }
 
-export async function markPauseFailed({ actionId, workerId, fencingToken, failureCode, now = new Date() } = {}) {
-  if (!REASON_CODE.test(failureCode || "")) throw new TypeError("failureCode is invalid.");
+export function buildPauseFailureFilter({ actionId, workerId, fencingToken, now = new Date() } = {}) {
   if (typeof workerId !== "string" || !/^[a-zA-Z0-9._:-]{3,100}$/.test(workerId)) {
     throw new TypeError("workerId is invalid.");
   }
@@ -119,14 +118,20 @@ export async function markPauseFailed({ actionId, workerId, fencingToken, failur
   if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
     throw new TypeError("now must be a valid Date.");
   }
+  return {
+    _id: actionId,
+    status: "LEASED",
+    leaseOwner: workerId,
+    fencingToken,
+    leaseUntil: { $gt: now }
+  };
+}
+
+export async function markPauseFailed({ actionId, workerId, fencingToken, failureCode, now = new Date() } = {}) {
+  if (!REASON_CODE.test(failureCode || "")) throw new TypeError("failureCode is invalid.");
+  const filter = buildPauseFailureFilter({ actionId, workerId, fencingToken, now });
   return KeeperAction.findOneAndUpdate(
-    {
-      _id: actionId,
-      status: "LEASED",
-      leaseOwner: workerId,
-      fencingToken,
-      leaseUntil: { $gt: now }
-    },
+    filter,
     { $set: { status: "FAILED", failureCode, leaseOwner: null, leaseUntil: null } },
     { new: true }
   ).lean();
