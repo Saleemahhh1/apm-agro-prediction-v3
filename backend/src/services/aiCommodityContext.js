@@ -2,7 +2,7 @@ import { getRegionalCommodityPrices, convertRegionalPricesToCurrency } from "./c
 
 const MAX_RECORDS_PER_COMMODITY = 3;
 
-function safeText(value, max = 120) {
+function finiteNumber(value) {\n  if (value === null || value === undefined || value === "") return null;\n  const number = Number(value);\n  return Number.isFinite(number) ? number : null;\n}\n\nfunction safeText(value, max = 120) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
@@ -35,16 +35,16 @@ export async function buildApprovedCommodityContext({
       .map(record => ({
         market: safeText(record.market) || "Market not specified",
         administrativeArea: safeText(record.administrativeArea) || null,
-        price: Number.isFinite(Number(record.price)) ? Number(record.price) : null,
-        originalPrice: Number.isFinite(Number(record.originalPrice)) ? Number(record.originalPrice) : null,
+        price: finiteNumber(record.price),
+        originalPrice: finiteNumber(record.originalPrice),
         originalCurrency: safeText(record.originalCurrency, 3).toUpperCase() || safeText(record.currency, 3).toUpperCase() || null,
-        convertedPrice: Number.isFinite(Number(record.convertedPrice)) ? Number(record.convertedPrice) : null,
+        convertedPrice: finiteNumber(record.convertedPrice),
         displayCurrency: safeText(record.displayCurrency, 3).toUpperCase() || null,
         unit: safeText(record.unit, 60) || "unit not specified",
         observationDate: safeText(record.date, 40) || null,
         periodicity: safeText(record.periodicity, 30) || null,
         source: safeText(record.source, 100) || "FAO GIEWS FPMA",
-        fxRate: Number.isFinite(Number(record.fxRate)) ? Number(record.fxRate) : null,
+        fxRate: finiteNumber(record.fxRate),
         fxDate: safeText(record.fxDate, 80) || null,
         fxProvider: safeText(record.fxProvider, 100) || null
       }))
