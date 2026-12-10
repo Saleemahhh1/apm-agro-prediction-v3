@@ -83,6 +83,13 @@ export function validateFuturesRegistryInput(input = {}) {
   if (!Number.isFinite(retrievedAt.getTime()) || retrievedAt.getTime() > Date.now() + 5000) {
     throw new TypeError("sourceRetrievedAt must be a valid non-future timestamp.");
   }
+  if (!HASH.test(input.calendarEvidenceHash || "")) throw new TypeError("calendarEvidenceHash must be SHA-256 hex.");
+  const calendarUrl = validHttpsUrl(input.calendarEvidenceUrl, "calendarEvidenceUrl");
+  if (!officialHost(calendarUrl, authority)) throw new TypeError("Calendar evidence URL host does not match the exchange authority.");
+  const calendarRetrievedAt = new Date(input.calendarRetrievedAt);
+  if (!Number.isFinite(calendarRetrievedAt.getTime()) || calendarRetrievedAt.getTime() > Date.now() + 5000) {
+    throw new TypeError("calendarRetrievedAt must be a valid non-future timestamp.");
+  }
   for (const field of ["calendarVersion", "contractMasterVersion", "policyVersion", "mappingVersion"]) {
     if (!VERSION.test(input[field] || "")) throw new TypeError(`${field} is invalid.`);
   }
@@ -114,6 +121,9 @@ export function validateFuturesRegistryInput(input = {}) {
     sourceEvidenceHash: input.sourceEvidenceHash,
     sourceEvidenceUrl: input.sourceEvidenceUrl,
     sourceRetrievedAt: retrievedAt,
+    calendarEvidenceHash: input.calendarEvidenceHash,
+    calendarEvidenceUrl: input.calendarEvidenceUrl,
+    calendarRetrievedAt,
     calendarVersion: input.calendarVersion,
     contractMasterVersion: input.contractMasterVersion,
     policyVersion: input.policyVersion,
@@ -178,6 +188,7 @@ export async function registerExistingFuturesMarket({
   });
   if (existing) {
     const same = existing.sourceEvidenceHash === record.sourceEvidenceHash &&
+      existing.calendarEvidenceHash === record.calendarEvidenceHash &&
       existing.providerContractId === record.providerContractId &&
       existing.contractMonth === record.contractMonth &&
       existing.onchainDeadline === record.onchainDeadline;
@@ -185,15 +196,23 @@ export async function registerExistingFuturesMarket({
     return { created: false, status: "REGISTERED_DORMANT", registry: existing };
   }
 
-  const initialEvidence = {
+  const initialEvidence = [{
     evidenceType: "CONTRACT_MASTER",
     sourceAuthority: record.exchange === "ICE_FUTURES_EUROPE" ? "ICE" : "CME",
     sourceUrl: record.sourceEvidenceUrl,
     evidenceHash: record.sourceEvidenceHash,
     retrievedAt: record.sourceRetrievedAt,
     version: record.mappingVersion,
-    note: "Creation identity and exchange mapping evidence digest; source payload is retained outside this registry."
-  };
+    note: "Exact listed-contract mapping evidence digest; retained source payload must be held in controlled evidence storage."
+  }, {
+    evidenceType: "EXCHANGE_CALENDAR",
+    sourceAuthority: record.exchange === "ICE_FUTURES_EUROPE" ? "ICE" : "CME",
+    sourceUrl: record.calendarEvidenceUrl,
+    evidenceHash: record.calendarEvidenceHash,
+    retrievedAt: record.calendarRetrievedAt,
+    version: record.calendarVersion,
+    note: "Exchange calendar and session/break evidence digest; retained source payload must be held in controlled evidence storage."
+  }];
   try {
     // The repository contract requires one MongoDB transaction for registry
     // creation plus its first immutable evidence record.
@@ -213,6 +232,7 @@ export async function registerExistingFuturesMarket({
     });
     if (!raced) throw error;
     const same = raced.sourceEvidenceHash === record.sourceEvidenceHash &&
+      raced.calendarEvidenceHash === record.calendarEvidenceHash &&
       raced.providerContractId === record.providerContractId &&
       raced.contractMonth === record.contractMonth &&
       raced.onchainDeadline === record.onchainDeadline;
