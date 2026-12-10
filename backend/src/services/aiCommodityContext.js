@@ -43,25 +43,26 @@ export async function buildApprovedCommodityContext({
         const convertedPrice = finiteNumber(record.convertedPrice);
         const originalCurrency = safeText(record.originalCurrency, 3).toUpperCase() || safeText(record.currency, 3).toUpperCase() || null;
         const displayCurrency = safeText(record.displayCurrency, 3).toUpperCase() || null;
+        const source = safeText(record.source, 100);
         return {
-        market: safeText(record.market) || "Market not specified",
-        administrativeArea: safeText(record.administrativeArea) || null,
-        price: convertedPrice ?? finiteNumber(record.price),
-        currency: displayCurrency || originalCurrency,
-        originalPrice,
-        originalCurrency,
-        convertedPrice,
-        displayCurrency,
-        unit: safeText(record.unit, 60) || "unit not specified",
-        observationDate: safeText(record.date, 40) || null,
-        periodicity: safeText(record.periodicity, 30) || null,
-        source: safeText(record.source, 100) || "FAO GIEWS FPMA",
-        fxRate: finiteNumber(record.fxRate),
-        fxDate: safeText(record.fxDate, 80) || null,
-        fxProvider: safeText(record.fxProvider, 100) || null
-      };
+          market: safeText(record.market) || "Market not specified",
+          administrativeArea: safeText(record.administrativeArea) || null,
+          price: convertedPrice ?? finiteNumber(record.price),
+          currency: displayCurrency || originalCurrency,
+          originalPrice,
+          originalCurrency,
+          convertedPrice,
+          displayCurrency,
+          unit: safeText(record.unit, 60) || "unit not specified",
+          observationDate: safeText(record.date, 40) || null,
+          periodicity: safeText(record.periodicity, 30) || null,
+          source,
+          fxRate: finiteNumber(record.fxRate),
+          fxDate: safeText(record.fxDate, 80) || null,
+          fxProvider: safeText(record.fxProvider, 100) || null
+        };
       })
-      .filter(record => record.price !== null && record.price > 0 && record.observationDate);
+      .filter(record => record.price !== null && record.price > 0 && record.observationDate && record.source);
 
     return {
       commodity: safeText(item.label, 60) || safeText(item.id, 40),
