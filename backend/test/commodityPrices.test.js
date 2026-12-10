@@ -384,7 +384,7 @@ test("countrywide markets select the five newest observations across the full co
   const rice = result.commodities.find(item=>item.id==="rice");
   assert.equal(rice.countrywideRecords.length,5);
   assert.deepEqual(rice.countrywideRecords.map(item=>item.date),[
-    "2026-12-11","2026-12-10","2026-11-12","2026-11-11","2026-11-10"
+    "2026-12-11","2026-12-10","2026-12-09","2026-11-12","2026-11-11"
   ]);
   assert.equal(rice.countrywideRecords.some(item=>item.date > "2026-12-11"),false);
   assert.deepEqual(rice.records.map(item=>item.market),rice.countrywideRecords.map(item=>item.market));
