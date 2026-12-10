@@ -50,7 +50,8 @@ export function validateCommodityMarketSession({
   let source;
   try { source = new URL(calendar.sourceUrl); } catch { return unavailable("calendar_source_invalid"); }
   const host = source.hostname.toLowerCase();
-  if (source.protocol !== "https:" || !(host === authority.host || host.endsWith("." + authority.host))) {
+  if (source.protocol !== "https:" || source.username || source.password || source.port ||
+      !(host === authority.host || host.endsWith("." + authority.host))) {
     return unavailable("calendar_source_not_official");
   }
 
