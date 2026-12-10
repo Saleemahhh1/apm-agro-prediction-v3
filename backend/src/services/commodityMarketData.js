@@ -76,6 +76,10 @@ export function validateCommodityMarketQuote({
     return unavailable("quote_not_confirmed_real_time");
   }
 
+  if (typeof quote.price !== "number" && typeof quote.price !== "string") {
+    return unavailable("invalid_price");
+  }
+  if (typeof quote.price === "string" && !quote.price.trim()) return unavailable("invalid_price");
   const price = Number(quote.price);
   if (!Number.isFinite(price) || price <= 0) return unavailable("invalid_price");
 
@@ -83,7 +87,8 @@ export function validateCommodityMarketQuote({
     ? quote.timestamp
     : Date.parse(quote.timestamp);
   if (!Number.isFinite(timestamp) || timestamp <= 0) return unavailable("invalid_timestamp");
-  if (!Number.isFinite(now) || !Number.isFinite(maxAgeMs) || maxAgeMs <= 0) {
+  if (!Number.isFinite(now) || !Number.isFinite(maxAgeMs) || maxAgeMs <= 0 ||
+      !Number.isFinite(maxFutureSkewMs) || maxFutureSkewMs < 0) {
     return unavailable("invalid_validation_clock");
   }
   const ageMs = now - timestamp;
