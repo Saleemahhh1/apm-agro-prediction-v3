@@ -57,7 +57,7 @@ function mockProvider(overrides = {}) {
         status: 1,
         to: factoryAddress,
         hash: txHash,
-        from: creatorAddress,
+        from: overrides.receiptFrom ?? creatorAddress,
         blockNumber: 100,
         blockHash,
         logs: [{ address: factoryAddress, topics: event.topics, data: event.data }]
@@ -132,4 +132,20 @@ test("chain adapter blocks bytecode that does not match reviewed artifacts", asy
     marketAddress,
     creationTransactionHash: txHash
   }), /DEPLOYED_BYTECODE_UNVERIFIED/);
+});
+
+
+test("accepts contract-wallet creator when transaction sender differs from MarketCreated creator", async () => {
+  const reader = createFuturesMarketChainReader({
+    provider: mockProvider({ receiptFrom: "0x0000000000000000000000000000000000000005" }),
+    minimumConfirmations: 5,
+    verifyContractCode: async () => true
+  });
+  const identity = await reader.readMarketIdentity({
+    chainId: 97,
+    factoryAddress,
+    marketAddress,
+    creationTransactionHash: txHash
+  });
+  assert.equal(identity.creatorAddress, creatorAddress);
 });
