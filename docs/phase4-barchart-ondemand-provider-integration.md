@@ -6,7 +6,7 @@ This change adds a server-side, request-on-demand Barchart OnDemand quote adapte
 
 ## Official API facts reviewed
 
-- Barchart `getQuote` supports futures symbols and returns `mode` values for real-time (`R`), delayed (`I`) and end-of-day (`D`). It documents `lastPrice`, `tradeTimestamp`, `tradeDate`, `month`, `year`, `expirationDate` and `lastTradingDay`. The adapter uses the exact configured symbol, `lastPrice`, `tradeTimestamp` and `tradeDate`; it rejects any mode other than `R`.
+- Barchart `getQuote` supports futures symbols and returns `mode` values for real-time (`R`), delayed (`I`) and end-of-day (`D`). It documents `lastPrice`, `tradeTimestamp`, `tradeDate`, `unitCode`, `month`, `year`, `expirationDate` and `lastTradingDay`. The adapter requests and checks the exact configured contract month/year, expiration date, last trading day and provider unit code in addition to the exact symbol, price, timestamp and trade date; it rejects any mode other than `R`.
 - Barchart `getQuoteEod` documents a `settlement` field, described as the price determined by the exchange. That is a distinct endpoint and must be separately tested against the exact contract, exchange trade date, finality and the account's permissions before it can be used for APM resolution.
 - Barchart's FAQ says `getFuturesByExchange` intraday data may be delayed up to 20 minutes due to caching. It is discovery only, not an execution/tradability source.
 - Barchart's Master Terms state that the license is limited to the Order Form and restrict redistribution/raw data resale absent express written consent. The exact APM public-display, prediction/event-market, automated eligibility, storage and settlement rights must be confirmed in the executed Order Form and, where needed, in writing with Barchart and relevant exchanges/data providers.
@@ -26,10 +26,10 @@ Implementation:
 
 Controls:
 1. API key is read only from server environment variable `BARCHART_ONDEMAND_API_KEY`; it is never sent to the browser.
-2. Exact per-instrument contract mappings are read from `BARCHART_FUTURES_CONTRACTS_JSON`. Each mapping must specify instrument ID, exact provider symbol, immutable APM contract ID, exchange/product, currency and unit. Optional exact provider instrument name can be pinned.
+2. Exact per-instrument contract mappings are read from `BARCHART_FUTURES_CONTRACTS_JSON`. Each mapping must specify instrument ID, exact provider symbol, immutable APM contract ID, mapping version, exchange/product, currency/unit, exact provider contract month/year, expiration date, last trading day and provider `unitCode`. Optional exact provider instrument name can be pinned.
 3. No root-symbol, active-contract (`*0`), nearby (`*1`) or continuous-contract inference is performed.
 4. Requests are POSTed to the fixed HTTPS Barchart endpoint, with redirects rejected so credentials are not forwarded.
-5. A single exact-symbol result is required. Duplicates, missing symbols, mismatched names, malformed dates/timestamps, non-positive prices, HTTP/API errors and timeouts fail closed.
+5. A single exact-symbol result is required. Duplicates, missing symbols, mismatched names or contract month/year/expiration/LTD/unit code, malformed dates/timestamps, non-positive prices, HTTP/API errors and timeouts fail closed.
 6. Only provider mode `R` is returned as a quote. Delayed/EOD data never becomes a real-time quote.
 7. The adapter returns `tradable: false`. A successful provider response alone cannot bypass the independent official-calendar and quote eligibility checks.
 8. No quote is persisted by this adapter. Data retention, display and derived-use rights are not assumed.
