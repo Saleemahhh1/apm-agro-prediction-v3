@@ -3,7 +3,7 @@
 **Research date:** 2026-12-10  
 **Application branch:** `feature/apm-commodity-intelligence-v2`  
 **Base branch head before this addendum:** `0474335e5b531a9bd9364cbc96076a7c8651ab91`  
-**Status:** Research and audit evidence only. This document does not approve trading, create a market, select a final product policy, connect a provider, or change application/contract behavior.
+**Status:** Owner-approved settlement reference principle; remaining market-policy, licensing, calendar, and implementation gates remain open. This document does not enable trading, create a market, connect a provider, or change application/contract behavior.
 
 ## 1. Preview regression status
 
@@ -60,9 +60,11 @@ Official sources:
 5. The exact active contract month, vendor symbol, rollover schedule, currency, unit, tick precision, final publication status and correction state must be explicit in the provider adapter. Product roots `GC`, `SI`, `BRN`, and `CL` are not sufficient.
 6. All exchange windows must be interpreted in their official timezone and date context, with DST and holiday/early-close exceptions. APM's independent Saturday/Sunday `Africa/Lagos` restriction remains in force regardless of exchange reopening.
 
-## 3. Proposed common APM resolution framework — NOT YET APPROVED
+## 3. Owner-approved settlement reference principle and controlled resolution framework
 
-For consistency and auditability, the technical research supports considering this default:
+On 2026-12-10, the product owner explicitly approved the following core rule: **APM futures outcomes will be determined using the official exchange-published daily settlement for a specific named futures contract month and a specified exchange trade date — not a last-traded price, generic live quote, spot price, or delayed quote.**
+
+The following safeguards define how that approved principle should be implemented. They do not activate trading or settle the still-open policy questions:
 - Use the **official exchange-published daily settlement** for the exact named futures contract month and specified exchange trade date as the resolution reference.
 - At market creation, freeze the exact instrument, contract month, exchange, currency, unit, tick precision, target trade date, and the official source identifier. Do not silently roll an already-created APM market to another contract month.
 - Wait for the exchange's final/official settlement publication. Do not resolve from an intraday quote, last trade, delayed value, preliminary value, or stale cache.
@@ -71,20 +73,20 @@ For consistency and auditability, the technical research supports considering th
 - If the official settlement is missing, delayed beyond a defined operational deadline, corrected, disputed, or unavailable under the vendor entitlement, keep the market unresolved/paused and escalate for review. Never invent a replacement value or silently fall back to a different source.
 - Define a documented correction window and dispute process before launch. If the exchange revises a settlement after APM resolution, the policy must specify whether the result is immutable, challengeable, or refundable; this is a product/legal decision and is not determined here.
 
-This is a **proposal for owner review**, not an approved market rule. No code may treat it as active until the owner explicitly approves the exact market wording, deadline, correction/dispute handling and resolution evidence rules.
+The **reference-price principle is approved**. The operational details below remain pending owner decisions and must not be guessed by implementation. No settlement resolver, automated resolution, or market-creation enablement may be activated until the remaining decisions and separate implementation approval are complete.
 
-## 4. Open decisions required from product owner
+## 4. Remaining owner decisions required before resolver implementation
 
-Before implementation can proceed beyond research, APM must decide:
+Before a settlement resolver or user-facing market-creation path can be implemented, APM must settle the following remaining decisions:
 
-1. **Market question shape:** Are users predicting the official daily settlement for a fixed named contract month on a specified trade date, or another precisely defined outcome? Avoid vague wording such as “tomorrow's gold price”.
+1. **Market wording and contract binding (partially approved):** The outcome basis is approved as the official daily settlement for a specific named contract month and specified exchange trade date. The exact user-facing question template and the contract-month selection/expiry cut-off rule still need approval. Avoid vague wording such as “tomorrow's gold price”.
 2. **Contract selection:** Which exact listed contract month is selected for each market, and what is the rule for preventing market creation too close to expiry/rollover?
 3. **Settlement publication deadline:** How long after the exchange trade date does APM wait for the final official settlement before keeping the market unresolved and escalating?
 4. **Corrections/disputes:** What happens if the exchange republishes/corrects a settlement after APM has recorded or resolved it?
 5. **Unavailable reference:** Does an unresolved market remain paused pending official publication, or enter a refund path after a defined deadline? The existing contract's refund/claim behavior must be checked against the approved product rule before implementation.
 6. **Evidence and authority:** Which authorized admin role reviews the source evidence, and what evidence must be retained before the owner wallet submits the resolution transaction?
 
-Until these choices are approved, no settlement resolver, provider settlement endpoint, automated resolution, or market-creation enablement should be implemented.
+Until the remaining choices are approved, no settlement resolver, provider settlement endpoint, automated resolution, or market-creation enablement should be implemented. The approved reference-price principle alone is not sufficient to safely activate any of those paths.
 
 ## 5. Provider, licensing and calendar gates remain closed
 
@@ -112,4 +114,4 @@ This work is documentation/research only:
 - No merge or production deployment was performed.
 - The current catalog-only / unavailable state remains mandatory.
 
-**Next gate:** obtain the owner's explicit decisions in Section 4, then separately approve the exact implementation scope. Provider integration remains blocked until written data rights, exact contract mappings and trusted calendar-source evidence are obtained.
+**Next gate:** resolve the remaining owner decisions in Section 4 and separately approve the exact implementation scope. Provider integration remains blocked until written data rights, exact contract mappings and trusted calendar-source evidence are obtained. The existing catalog must continue to return all four futures markets as unavailable and non-tradable.
