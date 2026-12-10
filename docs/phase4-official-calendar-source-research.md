@@ -28,7 +28,7 @@ Sources:
 - https://www.cmegroup.com/trading-hours
 - https://www.cmegroup.com/markets/metals/precious/gold/specs
 - https://www.cmegroup.com/markets/metals/precious/silver/specs
-- https://www.cmegroup.com/markets/energy/crude-oil/light-sweet-crude/specs
+- https://www.cmegroup.com/markets/energy/crude-oil/light-sweet-crude.contractSpecs.html
 
 ### ICE Futures Europe — Brent
 
