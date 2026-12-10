@@ -116,3 +116,19 @@ This work is documentation/research only:
 - The current catalog-only / unavailable state remains mandatory.
 
 **Next gate:** resolve the remaining owner decisions in Section 4 and separately approve the exact implementation scope. Provider integration remains blocked until written data rights, exact contract mappings and trusted calendar-source evidence are obtained. The existing catalog must continue to return all four futures markets as unavailable and non-tradable.
+
+
+## 7. Owner decision — eligible contract selection (2026-12-10)
+
+The product owner has approved the following deterministic rule for choosing the immutable contract month when a future APM market is created:
+
+1. Use only a trusted, reviewed server-side official contract master for the exact approved exchange product.
+2. For the specified target exchange trade date, exclude any candidate whose official last-trading date is unknown/ambiguous or is **on or before** that target date.
+3. Select the nearest remaining eligible listed contract month in the official contract-master / exchange expiry ordering.
+4. Persist the exact contract identifier/month, exchange/product, official last-trading date, target trade date, source evidence, retrieval timestamp, and mapping/rule version with the market as immutable metadata.
+5. If authoritative contract/expiry data is missing, stale, conflicting, ambiguous, or no candidate remains, refuse market creation. Never infer from the product root, synthesize a contract month, or substitute another contract.
+6. This is a one-time creation decision. It does not weaken the approved Fixed Contract Month — No Automatic Rollover rule.
+
+**No numerical expiry buffer is approved.** The target-date-before-last-trading-date check is a minimum eligibility condition only; it is not evidence that a near-expiry contract is sufficiently safe. Do not invent a buffer or treat this decision as permission to enable live creation/trading. A separately reviewed expiry-risk decision remains an activation gate.
+
+This approval resolves the earlier open selection-basis and no-eligible-contract questions in Sections 4 and 6. Publication deadlines, correction/dispute policy, unavailable-reference/refund behavior, evidence/authority, creation window, trusted data sources, and separate implementation authorization remain open.
