@@ -43,6 +43,8 @@ test("rejects a mismatched exchange timezone or authority", () => {
 test("rejects non-HTTPS or non-official calendar sources", () => {
   assert.equal(validate({ ...base, sourceUrl: "http://www.cmegroup.com/calendar" }).reason, "calendar_source_not_official");
   assert.equal(validate({ ...base, sourceUrl: "https://example.com/calendar" }).reason, "calendar_source_not_official");
+  assert.equal(validate({ ...base, sourceUrl: "https://user@www.cmegroup.com/calendar" }).reason, "calendar_source_not_official");
+  assert.equal(validate({ ...base, sourceUrl: "https://www.cmegroup.com:8443/calendar" }).reason, "calendar_source_not_official");
 });
 
 test("rejects stale or future calendar snapshots", () => {
