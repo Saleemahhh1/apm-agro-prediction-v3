@@ -5,23 +5,26 @@ const FALLBACK_MESSAGE = {
   title: "Predictions Temporarily Unavailable",
   message: "We cannot verify a reliable market price at this time. Predictions for this market are temporarily disabled. Please check again later."
 };
-const APPROVED_MARKET_IDS = ["gold", "silver", "brent", "wti"];
+const APPROVED_MARKETS = [
+  { id: "gold", label: "Gold", exchange: "COMEX", exchangeProduct: "Gold Futures", instrument: "GC (COMEX Gold Futures root; active contract unverified)", exchangeTimeZone: "America/Chicago" },
+  { id: "silver", label: "Silver", exchange: "COMEX", exchangeProduct: "Silver Futures", instrument: "SI (COMEX Silver Futures root; active contract unverified)", exchangeTimeZone: "America/Chicago" },
+  { id: "brent", label: "Brent Crude Oil", exchange: "ICE Futures Europe", exchangeProduct: "Brent Crude Futures", instrument: "BRN (ICE Brent Futures logical root; active contract unverified)", exchangeTimeZone: "Europe/London" },
+  { id: "wti", label: "WTI Crude Oil", exchange: "NYMEX", exchangeProduct: "WTI Crude Oil Futures", instrument: "CL (NYMEX WTI Futures root; active contract unverified)", exchangeTimeZone: "America/Chicago" }
+];
 
 function isSafeCatalog(result) {
   if (result?.status !== "catalog_only" || !Array.isArray(result.markets)) return false;
-  if (result.markets.length !== APPROVED_MARKET_IDS.length) return false;
-  if (!APPROVED_MARKET_IDS.every((id, index) => result.markets[index]?.id === id)) return false;
-  return result.markets.every(market =>
-    market &&
-    typeof market.label === "string" &&
-    typeof market.exchange === "string" &&
-    typeof market.exchangeProduct === "string" &&
-    typeof market.instrument === "string" &&
-    typeof market.exchangeTimeZone === "string" &&
-    market.available === false &&
-    market.tradable === false &&
-    !Object.prototype.hasOwnProperty.call(market, "price")
-  );
+  if (result.markets.length !== APPROVED_MARKETS.length) return false;
+  if (typeof result.message?.title !== "string" || typeof result.message?.message !== "string") return false;
+  return APPROVED_MARKETS.every((expected, index) => {
+    const market = result.markets[index];
+    return market &&
+      Object.entries(expected).every(([key, value]) => market[key] === value) &&
+      market.available === false &&
+      market.tradable === false &&
+      market.reason === "live_provider_and_official_calendar_not_configured" &&
+      !Object.prototype.hasOwnProperty.call(market, "price");
+  });
 };
 
 export default function FuturesMarkets() {
