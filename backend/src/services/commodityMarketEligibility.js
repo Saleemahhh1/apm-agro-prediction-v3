@@ -12,6 +12,10 @@ export function evaluateCommodityMarketEligibility({
   quote,
   expectedProvider,
   expectedSymbol,
+  expectedContractId,
+  expectedCurrency,
+  expectedUnit,
+  expectedMappingVersion,
   now = Date.now(),
   maxQuoteAgeMs = 120_000,
   maxCalendarAgeMs = 5 * 60 * 1000
@@ -36,6 +40,10 @@ export function evaluateCommodityMarketEligibility({
     quote,
     expectedProvider,
     expectedSymbol,
+    expectedContractId,
+    expectedCurrency,
+    expectedUnit,
+    expectedMappingVersion,
     marketOpen: session.marketOpen,
     now,
     maxAgeMs: maxQuoteAgeMs
