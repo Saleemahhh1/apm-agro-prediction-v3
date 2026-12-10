@@ -111,3 +111,33 @@ The product owner has now approved the following selection policy:
 The owner has **not** approved a numerical minimum expiry buffer. The strict date check above is the approved minimum eligibility rule, not a claim that a contract close to expiry is operationally safe. APM must not invent a 5/10/15-day value or treat the absence of a numerical buffer as approval to launch. The minimum buffer, if any, remains a separate product-risk decision and must be reviewed before live market creation/trading is enabled.
 
 This approval supersedes the earlier “Selection basis” and “No eligible contract” items in Section 5. Other open decisions (creation window, source conflict handling beyond fail-closed, and post-creation invalidation/refund behavior) remain open. No resolver or market-creation code is authorized by this documentation decision.
+
+
+## 9. Official-source verification addendum — expiry rules (2026-12-10)
+
+A further review of current official exchange pages and rulebook material confirms the following, with one important production-source qualification:
+
+| Product | Verified official rule / listing evidence | Engineering treatment |
+| --- | --- | --- |
+| COMEX Gold (GC) | CME Gold specifications list monthly contracts for 26 consecutive months plus June/December contracts in the nearest 72 months. Trading terminates at 12:30 p.m. Central Time on the third-last business day of the contract month. CME's Gold contract calendar exposes exact contract codes and per-month last-trade dates (for example, GCZ26 and GCF27). | Never generate all months from a simple monthly pattern. Read exact listed contracts and last-trade dates from the official product calendar/contract master. |
+| COMEX Silver (SI) | CME Silver specifications list monthly contracts for 26 consecutive months plus July/December contracts in the nearest 60 months. Trading terminates at 12:25 p.m. Central Time on the third-last business day of the contract month. | Use SI-specific official listing and expiry records; do not reuse Gold listing or time rules. |
+| ICE Brent (B / logical BRN) | ICE product specifications state that trading ceases at the end of the designated settlement period on the last ICE Business Day of the second month preceding the contract month, with the stated Christmas/New Year adjustment. ICE's official expiry page publishes contract-month rows with exact Last Trade Date (LTD), First Notice Date and Final Settlement Date. | Prefer the official per-contract expiry table over locally calculated dates. Treat ICE Business Days and the official LTD as authoritative. |
+| NYMEX WTI (CL) | NYMEX Rulebook Chapter 200, Rule 200102.F states that trading ceases after the third business day prior to the 25th calendar day of the month preceding delivery. If the 25th is a non-business day, the reference shifts to the last business day preceding the 25th, then the rule counts back three business days. | The previously written shorthand “four business days before the 25th” is not a safe general formula. Use the official per-contract CME expiration calendar / verified current rule text; never implement from a secondary fact card or shorthand alone. |
+
+### Official references reviewed
+
+- CME Metals Product Guide (last-updated stamp shown as 8 Dec 2026): https://www.cmegroup.com/markets/metals/metals-product-guide
+- CME Gold contract specifications: https://www.cmegroup.com/markets/metals/precious/gold/specs
+- CME Silver contract specifications: https://www.cmegroup.com/markets/metals/precious/silver/specs
+- CME Gold contract calendar: https://www.cmegroup.com/markets/metals/precious/gold/calendar
+- CME expiration calendar: https://www.cmegroup.com/tools-information/calendars/expiration-calendar.html
+- NYMEX Rulebook Chapter 200, Rule 200102.F: https://www.cmegroup.com/content/dam/cmegroup/rulebook/NYMEX/2/200.pdf
+- CME NYMEX WTI product page: https://www.cmegroup.com/markets/energy/crude-oil/wti-crude-oil-futures.contractSpecs.html
+- ICE Brent specifications: https://www.ice.com/products/219/Brent-Crude-FuturesProduct
+- ICE Brent official expiry details: https://www.ice.com/products/219/brent-crude-futures/expiry
+
+### Remaining verification condition
+
+These official references establish product identity, listing patterns, published termination rules, and that exchange-published per-contract expiry dates exist. They do not by themselves provide APM with an authenticated, licensed, production-ready contract-master feed. Before code consumes these records, APM must establish a trusted retrieval/authentication method, update/version detection, effective-date handling, and permission to use/store the data. The WTI rulebook PDF must also be checked against the latest effective NYMEX rulebook revision and the official per-contract calendar before production logic is implemented. If any source cannot be verified or sources disagree, fail closed and block market creation.
+
+No numerical expiry buffer is approved. No source code, provider integration, market-creation route, smart contract, FAO/FPMA, FX, BNB/APM, auth, wallet, merge, or deployment is changed by this research addendum.
