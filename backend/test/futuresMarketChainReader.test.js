@@ -93,7 +93,8 @@ test("read-only chain adapter verifies exact generic factory, market and creatio
 test("read-only chain adapter rejects a receipt below configured finality", async () => {
   const reader = createFuturesMarketChainReader({
     provider: mockProvider({ currentBlock: 102 }),
-    minimumConfirmations: 5
+    minimumConfirmations: 5,
+    verifyContractCode: async () => true
   });
   await assert.rejects(() => reader.readMarketIdentity({
     chainId: 97,
