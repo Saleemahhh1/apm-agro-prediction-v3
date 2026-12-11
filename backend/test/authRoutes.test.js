@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import express from "express";
 import cookieParser from "cookie-parser";
 import jwt from "jsonwebtoken";
+import bcrypt from "bcryptjs";
 import { createHash } from "node:crypto";
 import User from "../src/models/User.js";
 import authRoutes from "../src/routes/auth.js";
@@ -162,4 +163,70 @@ test("password-change confirmation atomically consumes OTP and revokes sessions"
     passwordChangeOtpExpiresAt: "",
     passwordChangeOtpLastSentAt: ""
   });
+});
+
+test("account deletion requires confirmation and conditionally matches the verified password hash", async t => {
+  const userId = "0123456789abcdef01234567";
+  const secret = "test-secret-with-at-least-32-characters-long";
+  const passwordHash = await bcrypt.hash("current-password", 4);
+  setEnv(t, { COOKIE_NAME: "apm_session", JWT_SECRET: secret, NODE_ENV: "test" });
+  const authUser = { _id: userId, id: userId, emailVerifiedAt: new Date(), sessionVersion: 2 };
+  const passwordUser = { _id: userId, id: userId, passwordHash };
+  let deletionFilter;
+  t.mock.method(User, "findById", () => ({
+    select: async projection => projection === "-passwordHash" ? authUser : passwordUser
+  }));
+  t.mock.method(User, "deleteOne", async filter => {
+    deletionFilter = filter;
+    return { deletedCount: 1 };
+  });
+  const base = await withServer(t);
+  const token = jwt.sign({ sv: 2 }, secret, { subject: userId, issuer: "apm-agro", expiresIn: "1h" });
+  const response = await fetch(`${base}/api/auth/account`, {
+    method: "DELETE",
+    headers: {
+      "content-type": "application/json",
+      cookie: `apm_session=${token}`
+    },
+    body: JSON.stringify({ confirmation: "DELETE MY APM ACCOUNT", password: "current-password" })
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(deletionFilter, { _id: userId, passwordHash });
+});
+
+test("wallet unlink conditionally matches the verified password hash", async t => {
+  const userId = "0123456789abcdef01234567";
+  const secret = "test-secret-with-at-least-32-characters-long";
+  const passwordHash = await bcrypt.hash("current-password", 4);
+  setEnv(t, { COOKIE_NAME: "apm_session", JWT_SECRET: secret, NODE_ENV: "test" });
+  const authUser = { _id: userId, id: userId, emailVerifiedAt: new Date(), sessionVersion: 2 };
+  const passwordUser = {
+    _id: userId, id: userId, passwordHash, fullName: "APM Test",
+    email: "farmer@example.com", phoneNumber: "+2348000000000",
+    country: "Nigeria", state: "Kano", postalCode: "",
+    currencyCode: "NGN", currencySymbol: "₦",
+    emailVerifiedAt: new Date(), walletAddress: "0x1111111111111111111111111111111111111111"
+  };
+  let updateCall;
+  t.mock.method(User, "findById", () => ({
+    select: async projection => projection === "-passwordHash" ? authUser : passwordUser
+  }));
+  t.mock.method(User, "findOneAndUpdate", async (filter, update, options) => {
+    updateCall = { filter, update, options };
+    return { ...passwordUser, walletAddress: undefined };
+  });
+  const base = await withServer(t);
+  const token = jwt.sign({ sv: 2 }, secret, { subject: userId, issuer: "apm-agro", expiresIn: "1h" });
+  const response = await fetch(`${base}/api/auth/wallet-link`, {
+    method: "DELETE",
+    headers: {
+      "content-type": "application/json",
+      cookie: `apm_session=${token}`
+    },
+    body: JSON.stringify({ password: "current-password" })
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(updateCall.filter, { _id: userId, passwordHash });
+  assert.equal("walletAddress" in updateCall.update.$unset, true);
+  assert.equal("walletLoginNonceHash" in updateCall.update.$unset, true);
 });
