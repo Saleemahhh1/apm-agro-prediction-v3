@@ -1,12 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import express from "express";
+import cookieParser from "cookie-parser";
+import jwt from "jsonwebtoken";
+import { createHash } from "node:crypto";
 import User from "../src/models/User.js";
 import authRoutes from "../src/routes/auth.js";
 
 async function withServer(t, configure) {
   const app = express();
   app.use(express.json());
+  app.use(cookieParser());
   app.use("/api/auth", authRoutes);
   app.use((error, _req, res, _next) => {
     res.status(500).json({ message: "An unexpected server error occurred." });
@@ -105,4 +109,49 @@ test("failed reset-email delivery revokes only its token and retains cooldown", 
     passwordResetExpiresAt: ""
   });
   assert.equal("passwordResetLastSentAt" in rollback.update.$unset, false);
+});
+
+test("password-change confirmation atomically consumes OTP and revokes sessions", async t => {
+  const userId = "0123456789abcdef01234567";
+  const secret = "test-secret-with-at-least-32-characters-long";
+  setEnv(t, { COOKIE_NAME: "apm_session", JWT_SECRET: secret, NODE_ENV: "test" });
+  const authUser = { _id: userId, id: userId, emailVerifiedAt: new Date(), sessionVersion: 2 };
+  const otpUser = {
+    _id: userId,
+    passwordChangeOtpHash: createHash("sha256").update("123456").digest("hex"),
+    passwordChangeOtpExpiresAt: new Date(Date.now() + 60_000),
+    passwordChangeOtpAttempts: 0
+  };
+  let updateCall;
+  t.mock.method(User, "findById", () => ({
+    select: async projection => projection.includes("passwordChangeOtpHash") ? otpUser : authUser
+  }));
+  t.mock.method(User, "findOneAndUpdate", async (filter, update, options) => {
+    updateCall = { filter, update, options };
+    return { _id: userId, sessionVersion: 3 };
+  });
+  const base = await withServer(t);
+  const token = jwt.sign({ sv: 2 }, secret, { subject: userId, issuer: "apm-agro", expiresIn: "1h" });
+  const response = await fetch(`${base}/api/auth/password-change/confirm`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      cookie: `apm_session=${token}`
+    },
+    body: JSON.stringify({ code: "123456", newPassword: "a-new-strong-password-123" })
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(updateCall.filter, {
+    _id: userId,
+    passwordChangeOtpHash: otpUser.passwordChangeOtpHash,
+    passwordChangeOtpExpiresAt: { $gt: updateCall.filter.passwordChangeOtpExpiresAt.$gt },
+    passwordChangeOtpAttempts: { $lt: 5 }
+  });
+  assert.deepEqual(updateCall.update.$inc, { sessionVersion: 1 });
+  assert.equal(updateCall.update.$set.passwordHash.length > 0, true);
+  assert.deepEqual(updateCall.update.$unset, {
+    passwordChangeOtpHash: "",
+    passwordChangeOtpExpiresAt: "",
+    passwordChangeOtpLastSentAt: ""
+  });
 });
