@@ -2,7 +2,7 @@ import { BrowserProvider, Contract, JsonRpcProvider, formatUnits, parseUnits } f
 import MarketFactoryV2ABI from "../contract/MarketFactoryV2.json";
 import PredictionMarketV2ABI from "../contract/PredictionMarketV2.json";
 import APMTokenABI from "../contract/APMToken.json";
-import { getActiveWalletProvider } from "./walletProvider";
+import { getActiveWalletProvider, assertActiveWallet } from "./walletProvider";
 import { normalizeMarketStatus } from "./marketStatus";
 
 const factoryAddress = import.meta.env.VITE_MARKET_FACTORY_V2_ADDRESS || "";
@@ -136,12 +136,15 @@ export async function stakeOnV2Market(marketAddress, outcome, amount) {
   if (await market.tradingPaused()) throw new Error("Trading is currently paused for this market.");
   const choice = outcome === "YES" ? await market.YES() : await market.NO();
   const account = await signer.getAddress();
+  await assertActiveWallet(account);
   const allowance = await token.allowance(account, marketAddress);
   if (allowance < value) {
     const approval = await token.approve(marketAddress, value);
     const approvalReceipt = await approval.wait();
     if (!approvalReceipt || approvalReceipt.status !== 1) throw new Error("APM token approval was not confirmed.");
+    await assertActiveWallet(account);
   }
+  await assertActiveWallet(account);
   const tx = await market.placeBet(choice, value);
   const receipt = await tx.wait();
   if (!receipt || receipt.status !== 1) throw new Error("V2 position transaction was not confirmed.");
@@ -193,6 +196,7 @@ export async function claimV2Position(marketAddress, positionId, expectedWallet)
   if (!resolved) throw new Error("This market has not been resolved.");
   if (position.claimed) throw new Error("This position has already been claimed.");
   if (!refundMode && Number(position.choice) !== Number(winningChoice)) throw new Error("This position did not win.");
+  await assertActiveWallet(account);
   const tx = await market.claimPosition(positionId);
   const receipt = await tx.wait();
   if (!receipt || receipt.status !== 1) throw new Error("Position claim was not confirmed.");
