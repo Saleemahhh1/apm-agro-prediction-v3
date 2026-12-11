@@ -33,9 +33,10 @@ export function readConfigs() {
   const startBlock = Number(process.env.LEADERBOARD_START_BLOCK);
   const chainId = Number(process.env.LEADERBOARD_CHAIN_ID);
   const v2Address = String(process.env.MARKET_FACTORY_V2_ADDRESS || "").trim();
-  if (!rpcUrl || !Number.isSafeInteger(chainId) || chainId <= 0 || !v2Address) {
+  if (!rpcUrl || !Number.isSafeInteger(chainId) || chainId <= 0) {
     throw new Error("Leaderboard blockchain indexing is not configured.");
   }
+  if (!v2Address) throw new Error("V2 Market Factory address is required before publishing complete leaderboard rankings.");
   const common = {
     rpcUrl, chainId,
     chunkSize: Math.min(5000, Math.max(100, Number(process.env.LEADERBOARD_LOG_CHUNK_SIZE) || 1500)),
