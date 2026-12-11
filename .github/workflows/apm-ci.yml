@@ -15,6 +15,15 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      - name: Report frontend dependency advisories
+        run: |
+          npm audit --json > /tmp/apm-frontend-npm-audit.json || true
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const report = JSON.parse(fs.readFileSync("/tmp/apm-frontend-npm-audit.json", "utf8"));
+            const vulns = report.vulnerabilities || {};
+            console.log(JSON.stringify({ metadata: report.metadata?.vulnerabilities, vulnerabilities: Object.values(vulns).map(v => ({ name: v.name, severity: v.severity, isDirect: v.isDirect, range: v.range, via: v.via, effects: v.effects, nodes: v.nodes, fixAvailable: v.fixAvailable })) }, null, 2));
+          '
       - run: npm run build
       - run: node --test src/utils/*.test.js
 
