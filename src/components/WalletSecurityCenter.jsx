@@ -5,6 +5,7 @@ import { getActiveWalletProvider } from "../utils/walletProvider";
 
 export default function WalletSecurityCenter({ account, profile, onProfileUpdated }) {
   const [busy, setBusy] = useState(false);
+  const [unlinkPassword, setUnlinkPassword] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -33,7 +34,8 @@ export default function WalletSecurityCenter({ account, profile, onProfileUpdate
   const unlinkWallet = async () => {
     setBusy(true); setNotice(""); setError("");
     try {
-      const result = await authApi.walletUnlink();
+      const result = await authApi.walletUnlink({ password: unlinkPassword });
+      setUnlinkPassword("");
       onProfileUpdated?.(result.user);
       setNotice(result.message || "Wallet unlinked.");
     } catch (err) {
@@ -59,7 +61,8 @@ export default function WalletSecurityCenter({ account, profile, onProfileUpdate
             <>
               <p className="mt-2 break-all font-mono text-xs text-apmGreen">{profile.walletAddress}</p>
               <p className="mt-2 text-[11px] text-white/45">Ownership verified with a wallet signature.</p>
-              <button type="button" disabled={busy} onClick={unlinkWallet} className="mt-3 rounded-lg border border-red-400/30 px-3 py-2 text-xs font-semibold text-red-200 hover:bg-red-500/10 disabled:opacity-50">Unlink wallet</button>
+              <label className="mt-3 block text-[11px] text-white/55">Confirm with your current APM password<input type="password" autoComplete="current-password" value={unlinkPassword} onChange={event => setUnlinkPassword(event.target.value)} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#080d17] px-3 py-2 text-xs text-white" /></label>
+              <button type="button" disabled={busy || !unlinkPassword} onClick={unlinkWallet} className="mt-3 rounded-lg border border-red-400/30 px-3 py-2 text-xs font-semibold text-red-200 hover:bg-red-500/10 disabled:opacity-50">{busy ? "Verifying…" : "Verify password & unlink wallet"}</button>
             </>
           ) : (
             <>
