@@ -93,7 +93,13 @@ export async function createV2Market({ question, deadline }) {
   const factory = new Contract(requireAddress(factoryAddress, "V2 Market Factory"), MarketFactoryV2ABI, signer);
   const [factoryToken, deployer] = await Promise.all([factory.token(), factory.marketDeployer()]);
   if (!factoryToken || /^0x0{40}$/i.test(factoryToken)) throw new Error("V2 factory has no valid APM token configured.");
-  if (!deployer || /^0x0{40}$/i.test(deployer)) throw new Error("V2 factory deployer is not configured. Market creation is disabled until deployment setup is complete.");
+  const configuredToken = import.meta.env.VITE_APM_TOKEN_ADDRESS || import.meta.env.VITE_APM_TOKEN;
+  if (configuredToken && factoryToken.toLowerCase() !== configuredToken.toLowerCase()) {
+    throw new Error("Configured APM token does not match the token permanently configured in the V2 factory.");
+  }
+  if (!deployer || /^0x0{40}$/i.test(deployer) || await getReadProvider().getCode(deployer) === "0x") {
+    throw new Error("V2 factory deployer is not configured with deployed contract code. Market creation is disabled.");
+  }
   // V2 createMarket(question, deadline) has no creation fee and needs no token approval.
   await factory.createMarket.staticCall(question.trim(), deadlineValue);
   const tx = await factory.createMarket(question.trim(), deadlineValue);
@@ -136,6 +142,7 @@ export async function getV2UserPositions(marketAddress, walletAddress) {
   const token = new Contract(tokenAddress, APMTokenABI, getReadProvider());
   const decimals = Number(await token.decimals());
   const pageSize = Math.min(100, Number(pageSizeRaw));
+  if (!Number.isSafeInteger(pageSize) || pageSize < 1) throw new Error("V2 contract returned an invalid position page size.");
   const ids = [];
   for (let offset = 0; ; offset += pageSize) {
     const page = await market.getUserPositionIdsPage(walletAddress, offset, pageSize);
