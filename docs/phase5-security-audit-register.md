@@ -191,3 +191,40 @@ Status: **OPEN — DEPLOYMENT PIPELINE LIMITATION**. No production deployment wa
 - C-003 V2 artifact provenance remains a deployment blocker until a reviewed artifact is rebuilt from the exact approved Solidity commit.
 - C-004 V2 Keeper runtime pins remain open; V1 pins must not be reused for V2.
 
+## V2 market-economics and authorization review — 2026-12-11
+
+### M-001 — Resolution authority differs from the product's previously stated policy
+Evidence: `contract/MarketFactoryV2.sol` authorizes `resolveMarket` when caller is either the deployed market's `owner()` (the creator, as verified by the V2 creation identity checks) or the factory owner. `test/PredictionMarketV2.test.js` uses the creator as resolver in its fixture and deadline-resolution helper. V1 also has creator-or-factory-owner resolution in the legacy regression tests.
+
+Impact: if the intended policy is that only the platform/admin owner resolves markets after AI/oracle recommendation, creator resolution is broader than intended. It allows the creator to choose the winning result, creating a conflict of interest. This is a governance/economic policy issue, not a safe automatic code-only fix.
+
+Status: **P0 POLICY CONFIRMATION REQUIRED BEFORE REAL-FUNDS LAUNCH**. No Solidity change made. Keep existing V1 behavior untouched. Any V2 change must be isolated, accompanied by explicit policy approval, adversarial tests, and V1 regression.
+
+### M-002 — Fixed 10 APM fee is charged per winning position, not per user
+Evidence: `PredictionMarketV2.claimPosition` applies `CLAIM_FEE` to every winning position claim; tests explicitly assert two positions from one wallet incur two fees. Refund mode returns principal with no claim fee. Fee is deducted from gross payout (principal plus pro-rata loser pool), not directly from principal.
+
+Impact: users who split one stake into multiple positions pay more total fees than users who place one position of the same total size. This may be intentional, but it affects market fairness and must be explicit in user-facing fee disclosure and economic approval.
+
+Status: **P0 TOKENOMICS CONFIRMATION REQUIRED BEFORE REAL-FUNDS LAUNCH**. No contract change made.
+
+### M-003 — Pro-rata payout and final rounding dust behavior
+Evidence: each winning position receives `amount + floor(amount * losersPool / winnersPool) - CLAIM_FEE`; after all winning positions have claimed, any remaining contract balance relative to recorded payouts/fees is transferred to treasury. Dedicated test asserts final one-wei rounding remainder goes to treasury.
+
+Impact: distribution is deterministic and prevents stranded rounding dust, but exact per-position floor rounding and treasury treatment should be represented in the published payout explanation. If no losing pool exists, each winning position receives its principal minus the fixed fee.
+
+Status: **REVIEWED — TEST COVERAGE PRESENT**. No change required pending product fee approval.
+
+### M-004 — Refund mode is only entered when the selected outcome has no winning stake
+Evidence: `setResult` sets `refundMode = true` only when `winnersPoolAtResolution == 0`; tests cover this path. In refund mode, each position can claim its principal without the 10 APM fee.
+
+Impact: if the product requires refunds for invalid/unavailable oracle evidence, cancelled markets, or an unresolved settlement timeout, the current contract needs a separately authorized cancellation/refund mechanism; the zero-winner condition alone does not implement those cases.
+
+Status: **P0 PRODUCT/RISK POLICY REVIEW REQUIRED BEFORE REAL-FUNDS LAUNCH**. No contract change made.
+
+### M-005 — V1 regression suite is present
+Evidence: `test/V1LegacyRegression.test.js` covers the V1 creation fee, configured profit fee, no-winner refunds, unauthorized/invalid resolution, betting deadline, invalid choices, and fee cap. The existing V1 contract source was not modified in this review.
+
+Status: **REGRESSION COVERAGE OBSERVED**. Continue running the full Hardhat suite after any V2 change.
+
+### Review boundary
+This pass was source-and-test inspection only. It did not execute a new local Hardhat run, change Solidity, alter repository settings, merge branches, or deploy contracts. The previously recorded successful Hardhat CI result remains historical evidence, not a new test result for this review.
