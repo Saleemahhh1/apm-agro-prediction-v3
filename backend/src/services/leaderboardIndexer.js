@@ -195,7 +195,7 @@ export async function syncLeaderboardIndex() {
     const safeHead = await provider.getBlockNumber() - first.confirmations;
     for (const config of configs) await syncFactoryConfig(provider, config, safeHead);
   } catch (error) {
-    console.error("Leaderboard indexer sync failed:", error.message);
+    console.error("Leaderboard indexer sync failed:", { name: error?.name || "Error", code: typeof error?.code === "string" || typeof error?.code === "number" ? error.code : null });
   } finally {
     if (provider) provider.destroy();
     syncInProgress = false;
