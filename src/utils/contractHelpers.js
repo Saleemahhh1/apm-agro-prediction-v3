@@ -312,27 +312,49 @@ export const getUserDashboard = async (walletAddress) => {
     const fromBlock = Math.max(0, latestBlock - lookbackBlocks);
     const collected = [];
 
-    for (const address of marketAddresses) {
+    const collectMarketActivity = async (address, version) => {
       try {
-        const market = await getMarketContract(address);
-        const [tokenAddress, question] = await Promise.all([market.token(), market.question()]);
+        const eventAbi = version === 2 ? [
+          "event BetPlaced(address indexed user, uint256 indexed choice, uint256 indexed positionId, uint256 amount)",
+          "event RewardClaimed(address indexed user, uint256 indexed positionId, uint256 winningStake, uint256 profitShare, uint256 fee, uint256 payout)",
+          "event RefundClaimed(address indexed user, uint256 indexed positionId, uint256 amount)"
+        ] : [
+          "event BetPlaced(address indexed user, uint256 indexed choice, uint256 amount)",
+          "event RewardClaimed(address indexed user, uint256 amount)",
+          "event RefundClaimed(address indexed user, uint256 amount)"
+        ];
+        const market = new Contract(address, eventAbi, getReadProvider());
+        const [tokenAddress, question] = await Promise.all([
+          new Contract(address, version === 2 ? [
+            "function token() view returns (address)",
+            "function question() view returns (string)"
+          ] : PredictionMarketABI, getReadProvider()).token(),
+          new Contract(address, version === 2 ? [
+            "function token() view returns (address)",
+            "function question() view returns (string)"
+          ] : PredictionMarketABI, getReadProvider()).question()
+        ]);
         const token = new Contract(tokenAddress, APMTokenABI, getReadProvider());
         const decimals = Number(await token.decimals());
-
-        const bets = await queryFilterInChunks(market, market.filters.BetPlaced(walletAddress), fromBlock, latestBlock);
-        const rewards = await queryFilterInChunks(market, market.filters.RewardClaimed(walletAddress), fromBlock, latestBlock);
-        const refunds = await queryFilterInChunks(market, market.filters.RefundClaimed(walletAddress), fromBlock, latestBlock);
-
+        const [bets, rewards, refunds] = await Promise.all([
+          queryFilterInChunks(market, market.filters.BetPlaced(walletAddress), fromBlock, latestBlock),
+          queryFilterInChunks(market, market.filters.RewardClaimed(walletAddress), fromBlock, latestBlock),
+          queryFilterInChunks(market, market.filters.RefundClaimed(walletAddress), fromBlock, latestBlock)
+        ]);
+        const logId = log => String(log.index ?? log.logIndex ?? 0);
         collected.push(
-          ...bets.map(log => ({ id: log.transactionHash + "-bet", market: question, marketId: address, type: "Stake", amount: Number(formatUnits(log.args.amount, decimals)), txHash: log.transactionHash, blockNumber: log.blockNumber })),
-          ...rewards.map(log => ({ id: log.transactionHash + "-reward", market: question, marketId: address, type: "Reward claimed", amount: Number(formatUnits(log.args.payout, decimals)), txHash: log.transactionHash, blockNumber: log.blockNumber })),
-          ...refunds.map(log => ({ id: log.transactionHash + "-refund", market: question, marketId: address, type: "Refund claimed", amount: Number(formatUnits(log.args.amount, decimals)), txHash: log.transactionHash, blockNumber: log.blockNumber }))
+          ...bets.map(log => ({ id: log.transactionHash + "-bet-" + logId(log), market: question, marketId: address, version, type: "Stake", amount: Number(formatUnits(log.args.amount, decimals)), positionId: version === 2 ? String(log.args.positionId) : undefined, txHash: log.transactionHash, blockNumber: log.blockNumber, logIndex: Number(log.index ?? log.logIndex ?? 0) })),
+          ...rewards.map(log => ({ id: log.transactionHash + "-reward-" + logId(log), market: question, marketId: address, version, type: "Reward claimed", amount: Number(formatUnits(version === 2 ? log.args.payout : log.args.amount, decimals)), positionId: version === 2 ? String(log.args.positionId) : undefined, txHash: log.transactionHash, blockNumber: log.blockNumber, logIndex: Number(log.index ?? log.logIndex ?? 0) })),
+          ...refunds.map(log => ({ id: log.transactionHash + "-refund-" + logId(log), market: question, marketId: address, version, type: "Refund claimed", amount: Number(formatUnits(log.args.amount, decimals)), positionId: version === 2 ? String(log.args.positionId) : undefined, txHash: log.transactionHash, blockNumber: log.blockNumber, logIndex: Number(log.index ?? log.logIndex ?? 0) }))
         );
       } catch (error) {
-        console.warn("Could not load recent historical activity for market", address, error);
+        console.warn("Could not load recent historical activity for market", address, "version", version, error);
       }
-    }
-    activity = collected.sort((a, b) => b.blockNumber - a.blockNumber).slice(0, 30);
+    };
+
+    for (const address of marketAddresses) await collectMarketActivity(address, 1);
+    for (const address of v2MarketAddresses) await collectMarketActivity(address, 2);
+    activity = collected.sort((a, b) => b.blockNumber - a.blockNumber || b.logIndex - a.logIndex).slice(0, 30);
   } catch (error) {
     console.warn("Could not load recent historical activity", error);
   }
