@@ -41,15 +41,15 @@ The refs remain separate. No merge was performed.
 
 Evidence: CI workflow run `48886137619`, frontend job `150340326968`, `npm audit --json`.
 
-Reported totals: **15 vulnerabilities (13 high, 2 moderate, 0 critical)**.
+Initial reported totals: **15 vulnerabilities (13 high, 2 moderate, 0 critical)**. After the first two targeted repairs and CI re-run `48887406313`, the current result is **11 vulnerabilities (10 high, 1 moderate, 0 critical)**.
 
 Affected dependency families:
 - Reown AppKit: `@reown/appkit`, `@reown/appkit-adapter-ethers`, and transitive AppKit packages including controllers, pay, scaffold UI, UI, utils and wallet.
 - `ethers` v6 dependency chain (audit associates the finding with vulnerable `ws`).
-- `react-router` / `react-router-dom`: open-redirect, SSR hydration constructor-injection, and ReDoS advisories. The reported patched line is React Router 7.18.3 or later; npm proposes 7.18.7 as a major upgrade.
+- `react-router-dom`: upgraded from the 6.x line to `^7.18.7`. The app currently uses declarative `BrowserRouter`, `Routes`, and `Route` APIs only (no data-router loaders/actions), and the Vite build plus all 9 frontend utility tests passed on the upgraded dependency. React Router no longer appears in the subsequent npm audit report.
 - `vite` / `esbuild` / `launch-editor`: several advisories; npm proposes Vite 8.4.2 as a major upgrade.
 - `zod`: affected versions below 4.6.6, pulled transitively through Reown wallet packages.
-- `ws`: affected versions 8.0.0–8.22.2; the backend already has an override to `^8.23.0`, but the frontend dependency tree still reports the issue.
+- `ws`: frontend root override `^8.23.0` added. The follow-up audit no longer reports `ws` or the associated ethers advisory; ethers remains on v6.
 
 Important compatibility constraints:
 - Do not downgrade `ethers` from v6 to v5; APM uses ethers v6 APIs and Reown's ethers adapter.
@@ -57,7 +57,7 @@ Important compatibility constraints:
 - Reown's audit graph does not provide a reliable non-breaking automated fix for all affected packages. Upgrade the AppKit and adapter as a compatible version pair, then verify wallet connect, chain switching, account changes, disconnect, and signing flows.
 - Prefer a tested compatible dependency update over broad overrides that may force incompatible transitive package versions.
 
-Status: **OPEN — investigation and compatibility mapping required before code changes.**
+Status: **PARTIALLY REMEDIATED — 4 package-level findings removed from the audit report (React Router, ws, and ethers-via-ws); 11 findings remain and require a compatible AppKit/Vite/zod repair.**
 
 ### F-002 — Dependency reproducibility
 
@@ -95,5 +95,5 @@ Status: **PARTIALLY VERIFIED — broader compatibility audit required.**
 | Date | Change / evidence | Result |
 |---|---|---|
 | 2026-12-11 | CI Node runtime aligned to 22.22.0 on feature branch | Workflow run 48886137619: all 3 jobs successful |
-| 2026-12-11 | Frontend dependency audit | 15 findings; recorded above; no blind major upgrades applied |
+| 2026-12-11 | Frontend React Router upgrade to `^7.18.7` and root `ws` override to `^8.23.0` | CI run 48887093921: all 3 jobs successful; frontend build successful; 9 utility tests passed; audit reduced from 15 to 13 (1 moderate, 12 high) then CI run 48887406313 successful; audit now 11 (1 moderate, 10 high) |
 | 2026-12-11 | Compared `main` and feature branch refs | Distinct SHAs; no merge or production deployment |
