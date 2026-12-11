@@ -28,12 +28,12 @@ const MARKET_ABI = {
 let syncInProgress = false;
 let workerTimer = null;
 
-function readConfigs() {
+export function readConfigs() {
   const rpcUrl = String(process.env.BNB_RPC_URL || "").trim();
   const startBlock = Number(process.env.LEADERBOARD_START_BLOCK);
   const chainId = Number(process.env.LEADERBOARD_CHAIN_ID);
-  if (!rpcUrl || !Number.isSafeInteger(startBlock) || startBlock < 0 ||
-      !Number.isSafeInteger(chainId) || chainId <= 0) {
+  const v2Address = String(process.env.MARKET_FACTORY_V2_ADDRESS || "").trim();
+  if (!rpcUrl || !Number.isSafeInteger(chainId) || chainId <= 0 || !v2Address) {
     throw new Error("Leaderboard blockchain indexing is not configured.");
   }
   const common = {
@@ -44,14 +44,13 @@ function readConfigs() {
   };
   const configs = [];
   const legacyAddress = String(process.env.MARKET_FACTORY_ADDRESS || "").trim();
-  const v2Address = String(process.env.MARKET_FACTORY_V2_ADDRESS || "").trim();
   if (legacyAddress) configs.push({ ...common, version: 1, factoryAddress: getAddress(legacyAddress).toLowerCase(), startBlock });
-  if (v2Address) {
-    const v2Start = Number(process.env.LEADERBOARD_V2_START_BLOCK ?? startBlock);
+  {
+    const v2Start = Number(process.env.LEADERBOARD_V2_START_BLOCK ?? process.env.LEADERBOARD_START_BLOCK);
     if (!Number.isSafeInteger(v2Start) || v2Start < 0) throw new Error("LEADERBOARD_V2_START_BLOCK must be a valid non-negative block number.");
     configs.push({ ...common, version: 2, factoryAddress: getAddress(v2Address).toLowerCase(), startBlock: v2Start });
   }
-  if (!configs.length) throw new Error("Configure MARKET_FACTORY_ADDRESS and/or MARKET_FACTORY_V2_ADDRESS for leaderboard indexing.");
+  if (!configs.length) throw new Error("Configure the V2 Market Factory and its leaderboard start block.");
   return configs;
 }
 
