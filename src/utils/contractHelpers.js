@@ -5,7 +5,7 @@ import PredictionMarketABI from "../contract/PredictionMarket.json";
 import APMTokenABI from "../contract/APMToken.json";
 import LiquidityLockerABI from "../contract/LiquidityLocker.json";
 import VestingManagerABI from "../contract/VestingManager.json";
-import { getActiveWalletProvider } from "./walletProvider";
+import { getActiveWalletProvider, assertActiveWallet } from "./walletProvider";
 import { normalizeMarketStatus } from "./marketStatus";
 import { isV2Market, readV2Market, getV2Markets, createV2Market, stakeOnV2Market, resolveV2Market, getV2UserPositions } from "./v2MarketHelpers";
 
@@ -388,15 +388,19 @@ export const stakeOnMarket = async (marketId, outcome, amount) => {
   if (value <= 0n) throw new Error("Stake amount must be greater than zero.");
 
   const account = await activeSigner.getAddress();
+  await assertActiveWallet(account);
   const currentAllowance = await token.allowance(account, marketId);
   if (currentAllowance < value) {
     const approval = await token.approve(marketId, value);
-    await approval.wait();
+    const approvalReceipt = await approval.wait();
+    if (!approvalReceipt || approvalReceipt.status !== 1) throw new Error("APM token approval was not confirmed.");
+    await assertActiveWallet(account);
   }
 
   const yesValue = await market.YES();
   const noValue = await market.NO();
   const choice = outcome === "YES" ? yesValue : noValue;
+  await assertActiveWallet(account);
   const tx = await market.placeBet(choice, value);
   return tx.wait();
 };
@@ -407,6 +411,7 @@ export const resolveMarket = async (marketId, outcome) => {
   const factory = await getFactoryContract();
   const market = await getWritableMarketContract(marketId);
   const choice = outcome === "YES" ? await market.YES() : await market.NO();
+  await assertActiveWallet(await (await getWalletContext()).signer.getAddress());
   const tx = await factory.resolveMarket(marketId, choice);
   return tx.wait();
 };
@@ -424,6 +429,7 @@ export const getContractAddresses = () => ({ ...addresses });
 export const claimWinnings = async (marketId) => {
   if (await isV2Market(marketId)) throw new Error("V2 claims are position-specific. Select an eligible position to claim.");
   const market = await getWritableMarketContract(marketId);
+  await assertActiveWallet(await (await getWalletContext()).signer.getAddress());
   const tx = await market.claim();
   return tx.wait();
 };
