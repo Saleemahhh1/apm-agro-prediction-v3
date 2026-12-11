@@ -16,7 +16,7 @@ services:
       - key: API_PUBLIC_URL
         value: https://apm-agro-api-bvln-z8bt.onrender.com
       - key: CLIENT_URL
-        value: https://apm-agro-prediction-v3-izw6k6vio.vercel.app
+        value: https://apm-agro-prediction.vercel.app
       - key: COOKIE_NAME
         value: apm_session
       - key: MONGODB_URI
