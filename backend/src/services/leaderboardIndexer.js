@@ -44,7 +44,10 @@ export function readConfigs() {
   };
   const configs = [];
   const legacyAddress = String(process.env.MARKET_FACTORY_ADDRESS || "").trim();
-  if (legacyAddress) configs.push({ ...common, version: 1, factoryAddress: getAddress(legacyAddress).toLowerCase(), startBlock });
+  if (legacyAddress) {
+    if (!Number.isSafeInteger(startBlock) || startBlock < 0) throw new Error("LEADERBOARD_START_BLOCK must be valid when the legacy factory is configured.");
+    configs.push({ ...common, version: 1, factoryAddress: getAddress(legacyAddress).toLowerCase(), startBlock });
+  }
   {
     const v2Start = Number(process.env.LEADERBOARD_V2_START_BLOCK ?? process.env.LEADERBOARD_START_BLOCK);
     if (!Number.isSafeInteger(v2Start) || v2Start < 0) throw new Error("LEADERBOARD_V2_START_BLOCK must be a valid non-negative block number.");
