@@ -9,6 +9,7 @@ import { getCountryCurrency } from "../config/countryCurrencies.js";
 import { verifyWalletOwnership } from "../utils/walletVerification.js";
 import { revokeSessionToken } from "../utils/sessionRevocation.js";
 import { rollbackIssuedCredential } from "../utils/issuedCredentialRollback.js";
+import { issueWalletLinkChallenge, issueWalletLoginChallenge } from "../utils/walletChallengeIssuance.js";
 
 const router = Router();
 const cookieName = () => process.env.COOKIE_NAME || "apm_session";
@@ -386,19 +387,9 @@ router.post("/password-change/confirm", requireAuth, async (req, res, next) => {
  */
 router.post("/wallet-link/challenge", requireAuth, async (req, res, next) => {
   try {
-    const rawNonce = makeToken();
-    const message = [
-      "APM-Agro Wallet Ownership Verification",
-      "This signature links the wallet to your APM-Agro account.",
-      "It does not authorize transactions or token transfers.",
-      `Account: ${req.user.id}`,
-      `Nonce: ${rawNonce}`,
-      `Issued At: ${new Date().toISOString()}`
-    ].join("\n");
-    req.user.walletLinkNonceHash = hashToken(rawNonce);
-    req.user.walletLinkNonceExpiresAt = new Date(Date.now() + 5 * 60_000);
-    await req.user.save();
-    return res.json({ message, expiresInSeconds: 300 });
+    const challenge = await issueWalletLinkChallenge({ UserModel: User, userId: req.user.id });
+    if (!challenge) return res.status(401).json({ message: "Your account is no longer available. Please sign in again." });
+    return res.json(challenge);
   } catch (error) { next(error); }
 });
 
@@ -457,19 +448,9 @@ router.post("/wallet-login/challenge", async (req, res, next) => {
     if (!/^0x[a-fA-F0-9]{40}$/.test(address)) return res.status(400).json({ message: "Connect a valid wallet address and try again." });
     const user = await User.findOne({ walletAddress: address.toLowerCase() });
     if (!user) return res.status(404).json({ message: "No APM account is linked to this wallet. Try email sign-in or use your original linked wallet." });
-    const rawNonce = makeToken();
-    const message = [
-      "APM-Agro Wallet Ownership Verification",
-      "This signature signs you in to the APM-Agro account linked to this wallet.",
-      "It does not authorize transactions or token transfers.",
-      `Account: ${user.id}`,
-      `Nonce: ${rawNonce}`,
-      `Issued At: ${new Date().toISOString()}`
-    ].join("\n");
-    user.walletLoginNonceHash = hashToken(rawNonce);
-    user.walletLoginNonceExpiresAt = new Date(Date.now() + 5 * 60_000);
-    await user.save();
-    return res.json({ message, expiresInSeconds: 300 });
+    const challenge = await issueWalletLoginChallenge({ UserModel: User, user });
+    if (!challenge) return res.status(404).json({ message: "This wallet is no longer linked to an APM account. Try another recovery method." });
+    return res.json(challenge);
   } catch (error) { next(error); }
 });
 
