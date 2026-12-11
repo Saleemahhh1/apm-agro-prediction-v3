@@ -158,5 +158,32 @@
         "type": "address"
       }
     ]
+  },
+  {
+    "type": "event",
+    "name": "MarketCreated",
+    "anonymous": false,
+    "inputs": [
+      {
+        "name": "marketAddress",
+        "type": "address",
+        "indexed": true
+      },
+      {
+        "name": "question",
+        "type": "string",
+        "indexed": false
+      },
+      {
+        "name": "creator",
+        "type": "address",
+        "indexed": true
+      },
+      {
+        "name": "deadline",
+        "type": "uint256",
+        "indexed": false
+      }
+    ]
   }
 ]
