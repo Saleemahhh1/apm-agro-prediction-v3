@@ -66,3 +66,7 @@ jobs:
         env:
           APM_FUTURES_MONGO_REPLICA_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
         run: node --test test/futuresMarketRegistryMongo.integration.test.js
+      - name: Run MongoDB session revocation concurrency tests
+        env:
+          APM_FUTURES_MONGO_REPLICA_URI: mongodb://127.0.0.1:27017/?replicaSet=rs0
+        run: node --test test/sessionRevocationMongo.integration.test.js
