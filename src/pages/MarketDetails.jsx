@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import {
   getMarketById,
   getMarketStatus,
@@ -11,6 +11,7 @@ import ResolvePanel from "../components/ResolvePanel";
 
 export default function MarketDetails() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [market, setMarket] = useState(null);
   const [status, setStatus] = useState("");
   const [creator, setCreator] = useState("");
@@ -70,6 +71,13 @@ export default function MarketDetails() {
   return (
     <div className="px-6 py-8 max-w-3xl mx-auto text-white">
       <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
+        <button
+          type="button"
+          onClick={() => navigate("/")}
+          className="rounded-lg border border-apmGold/40 bg-apmGold/5 px-4 py-2 text-sm font-semibold text-apmGold transition hover:bg-apmGold/10"
+        >
+          ← Back to Main Dashboard
+        </button>
         <span className="px-4 py-2 rounded bg-darkBg/60 border border-white/10">
           Status: <b className="text-apmGold">{status}</b>
         </span>
