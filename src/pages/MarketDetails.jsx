@@ -9,13 +9,12 @@ import {
 import StakeModal from "../components/StakeModal";
 import ResolvePanel from "../components/ResolvePanel";
 
-export default function MarketDetails() {
+export default function MarketDetails({ account: connectedAccount }) {
   const { id } = useParams();
   const navigate = useNavigate();
   const [market, setMarket] = useState(null);
   const [status, setStatus] = useState("");
   const [creator, setCreator] = useState("");
-  const [account, setAccount] = useState("");
   const [openStake, setOpenStake] = useState(false);
   const [selectedOutcome, setSelectedOutcome] = useState(null);
   const [refresh, setRefresh] = useState(0);
@@ -33,10 +32,6 @@ export default function MarketDetails() {
       setMarket(details);
       setStatus(currentStatus);
       setCreator(factoryOwner);
-      if (window.ethereum) {
-        const accounts = await window.ethereum.request({ method: "eth_accounts" });
-        setAccount(accounts[0] || "");
-      }
     } catch (err) {
       console.error("Failed to load market:", err);
       setError(err?.shortMessage || err?.message || "Unable to load this market. Check your wallet network and contract configuration.");
@@ -60,24 +55,33 @@ export default function MarketDetails() {
     }
   };
 
-  if (error && !market) {
-    return <div className="max-w-3xl mx-auto p-8 text-red-200">{error}</div>;
-  }
-  if (!market) return <div className="text-center text-white p-10">Loading market...</div>;
+  const backButton = (
+    <button
+      type="button"
+      onClick={() => navigate("/")}
+      className="rounded-lg border border-apmGold/40 bg-apmGold/5 px-4 py-2 text-sm font-semibold text-apmGold transition hover:bg-apmGold/10"
+    >
+      ← Back to Main Dashboard
+    </button>
+  );
 
+  if (error && !market) {
+    return <div className="max-w-3xl mx-auto p-8 text-red-200">{backButton}<p className="mt-4">{error}</p></div>;
+  }
+  if (!market) return <div className="text-center text-white p-10">{backButton}<p className="mt-4">Loading market...</p></div>;
+
+  const account = connectedAccount || "";
   const isOpen = status === "Open";
-  const isCreator = Boolean(account && creator && account.toLowerCase() === creator.toLowerCase());
+  const accountKey = account.toLowerCase();
+  const isAuthorizedResolver = Boolean(accountKey && (
+    (market.creator && accountKey === market.creator.toLowerCase()) ||
+    (creator && accountKey === creator.toLowerCase())
+  ));
 
   return (
     <div className="px-6 py-8 max-w-3xl mx-auto text-white">
       <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
-        <button
-          type="button"
-          onClick={() => navigate("/")}
-          className="rounded-lg border border-apmGold/40 bg-apmGold/5 px-4 py-2 text-sm font-semibold text-apmGold transition hover:bg-apmGold/10"
-        >
-          ← Back to Main Dashboard
-        </button>
+{backButton}
         <span className="px-4 py-2 rounded bg-darkBg/60 border border-white/10">
           Status: <b className="text-apmGold">{status}</b>
         </span>
@@ -110,7 +114,7 @@ export default function MarketDetails() {
         <p className="text-xs text-white/40 mt-1">Displayed YES/NO percentages are calculated from the current on-chain pools; they are not guaranteed payout odds.</p>
       </div>
 
-      {isCreator && <ResolvePanel marketId={id} status={status} onResolved={refreshMarket} />}
+      {isAuthorizedResolver && <ResolvePanel marketId={id} status={status} onResolved={refreshMarket} />}
       {status === "Resolved" && account && (
         <div className="mt-6 rounded-xl border border-apmGold/30 bg-apmGold/5 p-5">
           <h3 className="font-semibold mb-2">Winning position?</h3>
