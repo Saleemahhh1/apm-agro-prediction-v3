@@ -6,6 +6,7 @@ import jwt from "jsonwebtoken";
 import { createHash } from "node:crypto";
 import User from "../src/models/User.js";
 import authRoutes from "../src/routes/auth.js";
+import { isEmailConfigured } from "../src/services/email.js";
 
 async function withServer(t, configure) {
   const app = express();
@@ -82,6 +83,9 @@ test("failed reset-email delivery revokes only its token and retains cooldown", 
     EMAIL_FROM: "APM Test <test@example.com>",
     CLIENT_URL: "http://localhost:5173"
   });
+  assert.equal(process.env.RESEND_API_KEY, "test-resend-key");
+  assert.equal(process.env.EMAIL_FROM, "APM Test <test@example.com>");
+  assert.equal(isEmailConfigured(), true);
   let issuance;
   let rollback;
   t.mock.method(User, "findOneAndUpdate", async (filter, update, options) => {
