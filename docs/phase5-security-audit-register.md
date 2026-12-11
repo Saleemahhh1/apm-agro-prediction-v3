@@ -228,3 +228,28 @@ Status: **REGRESSION COVERAGE OBSERVED**. Continue running the full Hardhat suit
 
 ### Review boundary
 This pass was source-and-test inspection only. It did not execute a new local Hardhat run, change Solidity, alter repository settings, merge branches, or deploy contracts. The previously recorded successful Hardhat CI result remains historical evidence, not a new test result for this review.
+
+## Resolution governance policy confirmed and V2 restriction implemented — 2026-12-11
+
+Product owner policy confirmed:
+1. AI investigates the market and submits a recommendation with supporting evidence.
+2. The admin/factory owner reviews the recommendation.
+3. If rejected, the recommendation is not applied; the case returns for further AI research and a new recommendation.
+4. Only after admin/factory-owner approval may the market be resolved.
+5. The market creator cannot resolve their own market. Keepers remain pause-only; they cannot resolve or resume markets.
+
+Implementation on Solidity feature branch `feature/phase5-market-positions-claims`:
+- `MarketFactoryV2.resolveMarket` now requires `msg.sender == owner()`; creator-or-owner resolution has been removed from V2.
+- V2 tests' deadline-resolution helper now resolves using the factory owner.
+- Added explicit rejection assertions for both creator and outsider; invalid result is still rejected for the owner.
+- Existing V1 contract and V1 regression suite remain unchanged.
+
+Commits:
+- Contract: `94dbea65fde995fde9532ef37897329e6d3fcad0`
+- V2 tests: `33116cd573570b57825f25f4a584910509861d05`
+
+Important boundary:
+- This contract gate enforces who may finalize; it does not itself verify that an AI recommendation exists, that admin reviewed its evidence, or that a rejected recommendation triggered another AI research cycle.
+- The AI recommendation/review/research-again workflow remains a separate backend + admin UI audit item. It must be fail-closed: no AI-only resolution, no automatic resolution on rejection, and no keeper resolution.
+- CI was triggered for the updated branch; do not call this change verified until the new Hardhat CI and artifact build complete successfully.
+- No V1 changes, merge, deployment, or live transaction.
