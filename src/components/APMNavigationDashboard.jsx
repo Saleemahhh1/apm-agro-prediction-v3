@@ -242,6 +242,7 @@ function WatchlistPanel({ account, profile, markets }) {
       setSyncStatus("Connect or sign in to save a private watchlist");
       return () => { active = false; };
     }
+    setBusy(true);
     authApi.getWatchlist().then(result => {
       if (!active || sequence !== requestSequence.current) return;
       const items = Array.isArray(result.items) ? result.items : [];
@@ -250,6 +251,8 @@ function WatchlistPanel({ account, profile, markets }) {
       setSyncStatus("Synced with your APM account");
     }).catch(() => {
       if (active && sequence === requestSequence.current) setSyncStatus("Device-only mode · sign in to sync across devices");
+    }).finally(() => {
+      if (active && sequence === requestSequence.current) setBusy(false);
     });
     return () => { active = false; };
   }, [storageKey, identity]);
