@@ -49,6 +49,8 @@ export default function Home({ account, navigationOpen = false, navigationSearch
 
   const fetchDashboard = useCallback(async () => {
     const requestId = ++dashboardRequest.current;
+    setDashboard({ positions: [], createdMarkets: [], activity: [], totalStaked: 0, claimableCount: 0, warnings: { positions: [], createdMarkets: [], activity: null, activityLookbackLimited: false } });
+    setProfile(null);
     setDashboardLoading(true); setDashboardError("");
     try {
       const [profileResult, walletResult] = await Promise.allSettled([
