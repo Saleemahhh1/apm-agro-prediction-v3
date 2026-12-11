@@ -107,5 +107,6 @@ Status: **PARTIALLY VERIFIED — broader compatibility audit required.**
 | Date | Change / evidence | Result |
 |---|---|---|
 | 2026-12-11 | CI Node runtime aligned to 22.22.0 on feature branch | Workflow run 48886137619: all 3 jobs successful |
-| 2026-12-11 | Frontend React Router + ws repair | CI run 48887093921 and 48887406313 successful; 9 utility tests passed; audit reduced from 15 to 11 |\n| 2026-12-11 | Reown 1.8.24 + Vite 8.4.2 / plugin-react 6.3.1 | CI run 48888584154 successful; frontend build + 9 utility tests + backend/Mongo integration passed; audit now 9 High, all cascading from vendor-pinned Zod 3.22.4 |
+| 2026-12-11 | Frontend React Router + ws repair | CI run 48887093921 and 48887406313 successful; 9 utility tests passed; audit reduced from 15 to 11 |
+| 2026-12-11 | Reown 1.8.24 + Vite 8.4.2 / plugin-react 6.3.1 | CI run 48888584154 successful; frontend build + 9 utility tests + backend/Mongo integration passed; audit now 9 High, all cascading from vendor-pinned Zod 3.22.4 |
 | 2026-12-11 | Compared `main` and feature branch refs | Distinct SHAs; no merge or production deployment |
