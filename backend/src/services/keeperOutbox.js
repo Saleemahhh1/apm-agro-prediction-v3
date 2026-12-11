@@ -52,7 +52,7 @@ export async function enqueueMarketPause(input) {
     const result = await KeeperAction.findOneAndUpdate(
       { actionKey },
       { $setOnInsert: document },
-      { upsert: true, new: true, setDefaultsOnInsert: true }
+      { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
     ).lean();
     return { createdOrExisting: true, action: result };
   } catch (error) {
@@ -89,7 +89,7 @@ export async function claimNextPauseAction({ workerId, leaseMs = 30_000, now = n
       $set: { status: "LEASED", leaseOwner: workerId, leaseUntil: new Date(now.getTime() + leaseMs) },
       $inc: { attempts: 1, fencingToken: 1 }
     },
-    { sort: { createdAt: 1 }, new: true }
+    { sort: { createdAt: 1 }, returnDocument: "after" }
   ).lean();
 }
 
@@ -100,7 +100,7 @@ export async function markPauseSubmitted({ actionId, workerId, fencingToken, tra
   return KeeperAction.findOneAndUpdate(
     { _id: actionId, status: "LEASED", leaseOwner: workerId, fencingToken, leaseUntil: { $gt: now } },
     { $set: { status: "SUBMITTED", transactionHash: transactionHash.toLowerCase(), submittedAt: now, leaseOwner: null, leaseUntil: null } },
-    { new: true }
+    { returnDocument: "after" }
   ).lean();
 }
 
@@ -108,7 +108,7 @@ export async function markPauseConfirmed({ actionId, transactionHash, now = new 
   return KeeperAction.findOneAndUpdate(
     { _id: actionId, action: "PAUSE_MARKET", status: "SUBMITTED", transactionHash: String(transactionHash || "").toLowerCase() },
     { $set: { status: "CONFIRMED", confirmedAt: now, failureCode: null } },
-    { new: true }
+    { returnDocument: "after" }
   ).lean();
 }
 
@@ -137,7 +137,7 @@ export async function markPauseFailed({ actionId, workerId, fencingToken, failur
   const current = await KeeperAction.findOne(filter).lean();
   if (!current) return null;
   const transition = buildPauseFailureTransition({ attempts: current.attempts, retryable, now });
-  return KeeperAction.findOneAndUpdate({ ...filter, attempts: current.attempts }, { $set: { ...transition, failureCode, leaseOwner: null, leaseUntil: null } }, { new: true }).lean();
+  return KeeperAction.findOneAndUpdate({ ...filter, attempts: current.attempts }, { $set: { ...transition, failureCode, leaseOwner: null, leaseUntil: null } }, { returnDocument: "after" }).lean();
 }
 
 export async function deadLetterExhaustedPauseActions({ now = new Date() } = {}) {
