@@ -20,7 +20,7 @@ router.get("/regional", requireAuth, async (req, res) => {
     cache.set(key,{ value:data, expiresAt:Date.now()+CACHE_TTL_MS });
     return res.json({ ...await convertRegionalPricesToCurrency(data,currencyCode), cached:false });
   } catch (error) {
-    console.error("Regional commodity price provider error:",error.message);
+    console.error("Regional commodity price provider error:", { name: error?.name || "Error", code: typeof error?.code === "string" || typeof error?.code === "number" ? error.code : null });
     if (cached) return res.json({ ...await convertRegionalPricesToCurrency(cached.value,currencyCode), cached:true, stale:true });
     return res.status(502).json({ message:"Regional commodity prices are temporarily unavailable. Please try again later." });
   }
