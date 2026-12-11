@@ -405,3 +405,46 @@ test("wallet recovery route rejects a challenge that another request already con
   assert.match((await response.json()).message, /already used/);
   assert.equal(consumeFilter.walletLoginNonceHash, user.walletLoginNonceHash);
 });
+
+test("concurrent password-change confirmations allow only one use of the same OTP", async t => {
+  const userId = "0123456789abcdef01234567";
+  const secret = "test-secret-with-at-least-32-characters-long";
+  const otpHash = createHash("sha256").update("123456").digest("hex");
+  setEnv(t, { COOKIE_NAME: "apm_session", JWT_SECRET: secret, NODE_ENV: "test" });
+  const authUser = { _id: userId, id: userId, emailVerifiedAt: new Date(), sessionVersion: 2 };
+  const otpUser = {
+    _id: userId,
+    passwordChangeOtpHash: otpHash,
+    passwordChangeOtpExpiresAt: new Date(Date.now() + 60_000),
+    passwordChangeOtpAttempts: 0
+  };
+  let consumed = false;
+  let consumeCalls = 0;
+  t.mock.method(User, "findById", () => ({
+    select: async projection => projection === "-passwordHash" ? authUser : otpUser
+  }));
+  t.mock.method(User, "findOneAndUpdate", async (filter, update) => {
+    consumeCalls += 1;
+    assert.equal(filter.passwordChangeOtpHash, otpHash);
+    assert.deepEqual(filter.passwordChangeOtpAttempts, { $lt: 5 });
+    if (consumed) return null;
+    consumed = true;
+    return { _id: userId, sessionVersion: 3 };
+  });
+  const base = await withServer(t);
+  const token = jwt.sign({ sv: 2 }, secret, { subject: userId, issuer: "apm-agro", expiresIn: "1h" });
+  const sendConfirmation = () => fetch(`${base}/api/auth/password-change/confirm`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      cookie: `apm_session=${token}`
+    },
+    body: JSON.stringify({ code: "123456", newPassword: "a-new-strong-password-123" })
+  });
+  const responses = await Promise.all([sendConfirmation(), sendConfirmation()]);
+  assert.deepEqual(responses.map(response => response.status).sort(), [200, 400]);
+  assert.equal(consumeCalls, 2);
+  const bodies = await Promise.all(responses.map(response => response.json()));
+  assert.equal(bodies.filter(body => /successfully/.test(body.message)).length, 1);
+  assert.equal(bodies.filter(body => /already been used/.test(body.message)).length, 1);
+});
