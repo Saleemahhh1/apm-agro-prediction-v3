@@ -180,7 +180,7 @@ export default function MarketDetails({ account: connectedAccount }) {
         <p className="text-xs text-white/40 mt-1">Displayed YES/NO percentages are calculated from the current on-chain pools; they are not guaranteed payout odds.</p>
       </div>
 
-      {isAuthorizedResolver && <ResolvePanel marketId={id} status={status} onResolved={refreshMarket} />}
+      {isAuthorizedResolver && <ResolvePanel marketId={id} status={status} deadline={market.deadline} onResolved={refreshMarket} />}
       {status === "Resolved" && account && market.version !== 2 && (
         <div className="mt-6 rounded-xl border border-apmGold/30 bg-apmGold/5 p-5">
           <h3 className="font-semibold mb-2">{market.refundMode ? "Refund available" : "Winning position?"}</h3>
