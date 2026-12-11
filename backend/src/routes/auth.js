@@ -108,11 +108,14 @@ router.post("/resend-verification", async (req, res, next) => {
     const rawToken = makeToken();
     // Validate configuration before replacing the previous working token.
     const link = publicApiBase() + "/api/auth/verify-email?token=" + encodeURIComponent(rawToken);
-    const previousTokenHash = user.emailVerificationTokenHash;
-    const previousTokenExpiry = user.emailVerificationExpiresAt;
-    user.emailVerificationTokenHash = hashToken(rawToken);
-    user.emailVerificationExpiresAt = new Date(Date.now() + minutes("EMAIL_TOKEN_TTL_MINUTES", 30) * 60_000);
-    await user.save();
+    const issuedTokenHash = hashToken(rawToken);
+    const issuedTokenExpiry = new Date(Date.now() + minutes("EMAIL_TOKEN_TTL_MINUTES", 30) * 60_000);
+    const issuedUser = await User.findOneAndUpdate(
+      { _id: user._id, emailVerifiedAt: null },
+      { $set: { emailVerificationTokenHash: issuedTokenHash, emailVerificationExpiresAt: issuedTokenExpiry } },
+      { new: true, runValidators: true }
+    );
+    if (!issuedUser) return res.json({ message });
     try {
       await sendEmail({
         to: user.email,
@@ -120,9 +123,12 @@ router.post("/resend-verification", async (req, res, next) => {
         html: `<p>Please confirm your APM-Agro email address.</p><p><a href="${link}">Confirm email address</a></p><p>This link expires in ${minutes("EMAIL_TOKEN_TTL_MINUTES", 30)} minutes.</p>`
       });
     } catch (emailError) {
-      user.emailVerificationTokenHash = previousTokenHash;
-      user.emailVerificationExpiresAt = previousTokenExpiry;
-      await user.save();
+      // Roll back only this request's token. Never overwrite a newer token
+      // issued by a concurrent resend request.
+      await User.updateOne(
+        { _id: user._id, emailVerificationTokenHash: issuedTokenHash },
+        { $unset: { emailVerificationTokenHash: "", emailVerificationExpiresAt: "" } }
+      );
       throw emailError;
     }
     return res.json({ message });
@@ -169,11 +175,14 @@ router.post("/forgot-password", async (req, res, next) => {
     const responseMessage = "If an account exists for that email, a password reset link will be sent.";
     if (!user || !user.emailVerifiedAt) return res.json({ message: responseMessage });
     const rawToken = makeToken();
-    const previousResetHash = user.passwordResetTokenHash;
-    const previousResetExpiry = user.passwordResetExpiresAt;
-    user.passwordResetTokenHash = hashToken(rawToken);
-    user.passwordResetExpiresAt = new Date(Date.now() + minutes("PASSWORD_RESET_TTL_MINUTES", 30) * 60_000);
-    await user.save();
+    const issuedTokenHash = hashToken(rawToken);
+    const issuedTokenExpiry = new Date(Date.now() + minutes("PASSWORD_RESET_TTL_MINUTES", 30) * 60_000);
+    const issuedUser = await User.findOneAndUpdate(
+      { _id: user._id, emailVerifiedAt: { $ne: null } },
+      { $set: { passwordResetTokenHash: issuedTokenHash, passwordResetExpiresAt: issuedTokenExpiry } },
+      { new: true, runValidators: true }
+    );
+    if (!issuedUser) return res.json({ message: responseMessage });
     const link = `${frontend()}/reset-password?token=${encodeURIComponent(rawToken)}`;
     try {
       await sendEmail({
@@ -182,9 +191,11 @@ router.post("/forgot-password", async (req, res, next) => {
         html: `<p>We received a request to reset your APM-Agro password.</p><p><a href="${link}">Reset password</a></p><p>This link expires in ${minutes("PASSWORD_RESET_TTL_MINUTES", 30)} minutes. If you did not request this, ignore this email.</p>`
       });
     } catch (emailError) {
-      user.passwordResetTokenHash = previousResetHash;
-      user.passwordResetExpiresAt = previousResetExpiry;
-      await user.save();
+      // Roll back only this request's token; a concurrent newer request wins.
+      await User.updateOne(
+        { _id: user._id, passwordResetTokenHash: issuedTokenHash },
+        { $unset: { passwordResetTokenHash: "", passwordResetExpiresAt: "" } }
+      );
       throw emailError;
     }
     return res.json({ message: responseMessage });
@@ -226,30 +237,48 @@ router.post("/reset-password", async (req, res, next) => {
 router.post("/password-change/request", requireAuth, async (req, res, next) => {
   try {
     if (!isEmailConfigured()) return res.status(503).json({ message: "Email verification is temporarily unavailable. Please try again later." });
-    const user = await User.findById(req.user.id).select("+passwordChangeOtpLastSentAt");
-    if (!user) return res.status(401).json({ message: "Your account is no longer available. Please sign in again." });
     const now = Date.now();
-    if (user.passwordChangeOtpLastSentAt && now - user.passwordChangeOtpLastSentAt.getTime() < 60_000) {
+    const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
+    const issuedOtpHash = hashToken(code);
+    const issuedUser = await User.findOneAndUpdate(
+      {
+        _id: req.user.id,
+        $or: [
+          { passwordChangeOtpLastSentAt: { $exists: false } },
+          { passwordChangeOtpLastSentAt: null },
+          { passwordChangeOtpLastSentAt: { $lte: new Date(now - 60_000) } }
+        ]
+      },
+      {
+        $set: {
+          passwordChangeOtpHash: issuedOtpHash,
+          passwordChangeOtpExpiresAt: new Date(now + 10 * 60_000),
+          passwordChangeOtpAttempts: 0,
+          passwordChangeOtpLastSentAt: new Date(now)
+        }
+      },
+      { new: true, runValidators: true }
+    );
+    if (!issuedUser) {
+      const account = await User.exists({ _id: req.user.id });
+      if (!account) return res.status(401).json({ message: "Your account is no longer available. Please sign in again." });
       return res.status(429).json({ message: "Please wait one minute before requesting another verification code." });
     }
-    const code = String(crypto.randomInt(0, 1_000_000)).padStart(6, "0");
-    user.passwordChangeOtpHash = hashToken(code);
-    user.passwordChangeOtpExpiresAt = new Date(now + 10 * 60_000);
-    user.passwordChangeOtpAttempts = 0;
-    user.passwordChangeOtpLastSentAt = new Date(now);
-    await user.save();
     try {
       await sendEmail({
-        to: user.email,
+        to: issuedUser.email,
         subject: "Your APM-Agro password change verification code",
         html: `<p>You requested to change your APM-Agro account password.</p><p>Your verification code is <strong style="font-size:24px;letter-spacing:4px">${code}</strong>.</p><p>This code expires in 10 minutes and can be used once. If you did not request this, secure your account and ignore this email.</p>`
       });
     } catch (emailError) {
-      user.passwordChangeOtpHash = undefined;
-      user.passwordChangeOtpExpiresAt = undefined;
-      user.passwordChangeOtpAttempts = 0;
-      user.passwordChangeOtpLastSentAt = undefined;
-      await user.save();
+      // Do not erase a newer OTP created by another request.
+      await User.updateOne(
+        { _id: issuedUser._id, passwordChangeOtpHash: issuedOtpHash },
+        {
+          $unset: { passwordChangeOtpHash: "", passwordChangeOtpExpiresAt: "", passwordChangeOtpLastSentAt: "" },
+          $set: { passwordChangeOtpAttempts: 0 }
+        }
+      );
       throw emailError;
     }
     return res.json({ message: "A six-digit verification code has been sent to your registered email address." });
