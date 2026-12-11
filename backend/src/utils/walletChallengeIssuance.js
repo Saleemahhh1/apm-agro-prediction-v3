@@ -23,7 +23,7 @@ export async function issueWalletLinkChallenge({ UserModel, userId, now = new Da
   const user = await UserModel.findOneAndUpdate(
     { _id: userId },
     { $set: { walletLinkNonceHash: hashNonce(nonce), walletLinkNonceExpiresAt: expiresAt } },
-    { new: true, projection: { _id: 1 } }
+    { returnDocument: "after", projection: { _id: 1 } }
   );
   if (!user) return null;
   return { message: buildChallenge({ accountId: String(user._id), nonce, purpose: "link", now }), expiresInSeconds: 300 };
@@ -35,7 +35,7 @@ export async function issueWalletLoginChallenge({ UserModel, user, now = new Dat
   const updated = await UserModel.findOneAndUpdate(
     { _id: user._id, walletAddress: user.walletAddress },
     { $set: { walletLoginNonceHash: hashNonce(nonce), walletLoginNonceExpiresAt: expiresAt } },
-    { new: true, projection: { _id: 1 } }
+    { returnDocument: "after", projection: { _id: 1 } }
   );
   if (!updated) return null;
   return { message: buildChallenge({ accountId: String(updated._id), nonce, purpose: "login", now }), expiresInSeconds: 300 };
