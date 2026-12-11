@@ -37,7 +37,7 @@ router.get("/global", async (req,res) => {
     cache.set(key,{value:data,expiresAt:Date.now()+60*60*1000});
     return res.json({...data,cached:false});
   } catch(error) {
-    console.error("Global commodity benchmark provider error:",error.message);
+    console.error("Global commodity benchmark provider error:", { name: error?.name || "Error", code: typeof error?.code === "string" || typeof error?.code === "number" ? error.code : null });
     if(cached) return res.json({...cached.value,cached:true,stale:true});
     return res.status(502).json({message:"Global commodity benchmarks are temporarily unavailable. Please try again later."});
   }
