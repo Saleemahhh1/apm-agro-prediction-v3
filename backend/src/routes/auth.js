@@ -7,6 +7,7 @@ import { sendEmail, isEmailConfigured } from "../services/email.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { getCountryCurrency } from "../config/countryCurrencies.js";
 import { verifyWalletOwnership } from "../utils/walletVerification.js";
+import { revokeSessionToken } from "../utils/sessionRevocation.js";
 
 const router = Router();
 const cookieName = () => process.env.COOKIE_NAME || "apm_session";
@@ -464,39 +465,27 @@ router.put("/watchlist", requireAuth, async (req, res, next) => {
 });
 router.post("/logout", async (req, res) => {
   const token = req.cookies?.[cookieName()];
+  const result = await revokeSessionToken({
+    token,
+    secret: process.env.JWT_SECRET,
+    UserModel: User
+  });
 
-  if (token) {
-    try {
-      const payload = jwt.verify(token, process.env.JWT_SECRET, { issuer: "apm-agro", algorithms: ["HS256"] });
-      const expectedVersion = payload.sv ?? 0;
-      // Atomically revoke the current session without waiting indefinitely for
-      // a slow database connection. The browser cookie is cleared either way.
-      const revocation = User.updateOne(
-        {
-          _id: payload.sub,
-          $or: [
-            { sessionVersion: expectedVersion },
-            { sessionVersion: { $exists: false } }
-          ]
-        },
-        { $inc: { sessionVersion: 1 } }
-      ).exec().catch(error => {
-        console.warn("Session revocation during logout did not complete:", error?.message || error);
-      });
+  // Always clear this browser's cookie, but never claim that a valid session
+  // was revoked if the database could not confirm the session-version update.
+  res.clearCookie(cookieName(), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: process.env.NODE_ENV === "production" ? "none" : "lax",
+    path: "/"
+  });
 
-      let timeoutId;
-      await Promise.race([
-        revocation,
-        new Promise(resolve => { timeoutId = setTimeout(resolve, 1200); })
-      ]);
-      if (timeoutId) clearTimeout(timeoutId);
-    } catch (error) {
-      // Invalid/expired tokens must not prevent the browser cookie being cleared.
-      console.warn("Logout token verification did not complete:", error?.message || error);
-    }
+  if (!result.revoked) {
+    return res.status(503).json({
+      message: "You have been signed out on this device, but server-side session revocation could not be confirmed. Please retry when the service is available."
+    });
   }
 
-  res.clearCookie(cookieName(), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: process.env.NODE_ENV === "production" ? "none" : "lax", path: "/" });
   return res.json({ message: "Signed out successfully." });
 });
 
