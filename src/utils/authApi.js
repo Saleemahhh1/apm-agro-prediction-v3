@@ -42,7 +42,7 @@ export const authApi = {
   walletLinkVerify: payload => request("/api/auth/wallet-link/verify", { method: "POST", body: JSON.stringify(payload) }),
   walletLoginChallenge: address => request("/api/auth/wallet-login/challenge", { method: "POST", body: JSON.stringify({ address }) }),
   walletLoginVerify: payload => request("/api/auth/wallet-login/verify", { method: "POST", body: JSON.stringify(payload) }),
-  walletUnlink: () => request("/api/auth/wallet-link", { method: "DELETE" }),
+  walletUnlink: payload => request("/api/auth/wallet-link", { method: "DELETE", body: JSON.stringify(payload) }),
   regionalCommodityPrices: ({ refresh = false } = {}) => request(`/api/commodities/regional${refresh ? "?refresh=1" : ""}`),
   globalCommodityPrices: ({ refresh = false } = {}) => request(`/api/commodities/global${refresh ? "?refresh=1" : ""}`),
   futuresCatalog: () => request("/api/futures/catalog"),
