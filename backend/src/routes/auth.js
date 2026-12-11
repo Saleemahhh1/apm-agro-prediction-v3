@@ -267,25 +267,48 @@ router.post("/password-change/confirm", requireAuth, async (req, res, next) => {
     if (!user?.passwordChangeOtpHash || !user.passwordChangeOtpExpiresAt || user.passwordChangeOtpExpiresAt <= new Date()) {
       return res.status(400).json({ message: "The verification code is missing or expired. Request a new code." });
     }
-    if ((user.passwordChangeOtpAttempts || 0) >= 5) {
-      user.passwordChangeOtpHash = undefined;
-      user.passwordChangeOtpExpiresAt = undefined;
-      user.passwordChangeOtpAttempts = 0;
-      await user.save();
+    const otpHash = user.passwordChangeOtpHash;
+    const otpExpiry = user.passwordChangeOtpExpiresAt;
+    const attempts = user.passwordChangeOtpAttempts || 0;
+    if (attempts >= 5) {
+      await User.updateOne(
+        { _id: user._id, passwordChangeOtpHash: otpHash, passwordChangeOtpExpiresAt: { $gt: new Date() }, passwordChangeOtpAttempts: { $gte: 5 } },
+        { $unset: { passwordChangeOtpHash: "", passwordChangeOtpExpiresAt: "", passwordChangeOtpLastSentAt: "" }, $set: { passwordChangeOtpAttempts: 0 } }
+      );
       return res.status(429).json({ message: "Too many incorrect codes. Request a new verification code." });
     }
-    if (hashToken(code) !== user.passwordChangeOtpHash) {
-      user.passwordChangeOtpAttempts = (user.passwordChangeOtpAttempts || 0) + 1;
-      await user.save();
+    if (hashToken(code) !== otpHash) {
+      const failedAttempt = await User.findOneAndUpdate(
+        { _id: user._id, passwordChangeOtpHash: otpHash, passwordChangeOtpExpiresAt: { $gt: new Date() }, passwordChangeOtpAttempts: { $lt: 5 } },
+        { $inc: { passwordChangeOtpAttempts: 1 } },
+        { new: true, projection: { passwordChangeOtpAttempts: 1 } }
+      );
+      if (!failedAttempt) {
+        return res.status(429).json({ message: "The verification code expired, was replaced, or has reached its attempt limit. Request a new code." });
+      }
       return res.status(400).json({ message: "The verification code is incorrect." });
     }
-    user.passwordHash = await bcrypt.hash(password, 12);
-    user.sessionVersion = (user.sessionVersion || 0) + 1;
-    user.passwordChangeOtpHash = undefined;
-    user.passwordChangeOtpExpiresAt = undefined;
-    user.passwordChangeOtpAttempts = 0;
-    user.passwordChangeOtpLastSentAt = undefined;
-    await user.save();
+    const passwordHash = await bcrypt.hash(password, 12);
+    // Atomically consume the OTP, update the password, and revoke every
+    // existing session. Concurrent confirmations cannot reuse the same code.
+    const changedUser = await User.findOneAndUpdate(
+      {
+        _id: user._id,
+        passwordChangeOtpHash: otpHash,
+        passwordChangeOtpExpiresAt: { $gt: new Date() },
+        passwordChangeOtpAttempts: { $lt: 5 }
+      },
+      {
+        $set: { passwordHash },
+        $inc: { sessionVersion: 1 },
+        $unset: { passwordChangeOtpHash: "", passwordChangeOtpExpiresAt: "", passwordChangeOtpLastSentAt: "" },
+        $setOnInsert: {}
+      },
+      { new: true, runValidators: true }
+    );
+    if (!changedUser) {
+      return res.status(400).json({ message: "The verification code expired, was replaced, or has already been used. Request a new code." });
+    }
     res.clearCookie(cookieName(), { ...cookieOptions(), maxAge: undefined });
     return res.json({ message: "Password changed successfully. Please sign in again with your new password." });
   } catch (error) { next(error); }
