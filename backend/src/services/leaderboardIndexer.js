@@ -169,7 +169,7 @@ async function syncFactoryConfig(provider, config, safeHead) {
       chainId: config.chainId, factoryAddress: config.factoryAddress,
       lastIndexedBlock: config.startBlock - 1, status: "indexing"
     } },
-    { upsert: true, new: true, setDefaultsOnInsert: true }
+    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true }
   );
   const factory = new Contract(config.factoryAddress, FACTORY_ABI[config.version], provider);
   for (let index = 0; index < config.chunksPerSync && cursor.lastIndexedBlock < safeHead; index += 1) {
