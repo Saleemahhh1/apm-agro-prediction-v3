@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { allMarkets, getUserDashboard } from "../utils/contractHelpers";
 import { authApi } from "../utils/authApi";
@@ -23,38 +23,47 @@ function StatCard({ label, value, hint, accent = "green" }) {
 export default function Home({ account, navigationOpen = false, navigationSearch = "", onCloseNavigation, onLogout }) {
   const navigate = useNavigate();
   const [markets, setMarkets] = useState([]);
-  const [dashboard, setDashboard] = useState({ positions: [], createdMarkets: [], activity: [], totalStaked: 0, claimableCount: 0 });
+  const [dashboard, setDashboard] = useState({ positions: [], createdMarkets: [], activity: [], totalStaked: 0, claimableCount: 0, warnings: { positions: [], createdMarkets: [], activity: null, activityLookbackLimited: false } });
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [dashboardLoading, setDashboardLoading] = useState(false);
   const [error, setError] = useState("");
   const [dashboardError, setDashboardError] = useState("");
   const [filter, setFilter] = useState("All");
+  const dashboardRequest = useRef(0);
+  const marketsRequest = useRef(0);
 
   const fetchMarkets = useCallback(async () => {
+    const requestId = ++marketsRequest.current;
     setLoading(true); setError("");
-    try { setMarkets(await allMarkets()); }
-    catch (err) {
+    try {
+      const result = await allMarkets();
+      if (requestId === marketsRequest.current) setMarkets(result);
+    } catch (err) {
       console.error("Failed to fetch markets:", err);
-      setError(err?.shortMessage || err?.message || "Unable to load markets. Check the public BNB Testnet RPC and Market Factory address.");
-    } finally { setLoading(false); }
+      if (requestId === marketsRequest.current) setError(err?.shortMessage || err?.message || "Unable to load markets. Check the public BNB Testnet RPC and Market Factory address.");
+    } finally {
+      if (requestId === marketsRequest.current) setLoading(false);
+    }
   }, []);
 
   const fetchDashboard = useCallback(async () => {
+    const requestId = ++dashboardRequest.current;
     setDashboardLoading(true); setDashboardError("");
     try {
       const [profileResult, walletResult] = await Promise.allSettled([
         authApi.me(),
         account ? getUserDashboard(account) : Promise.resolve(null)
       ]);
+      if (requestId !== dashboardRequest.current) return;
       setProfile(profileResult.status === "fulfilled" ? profileResult.value.user : null);
       if (account && walletResult.status === "fulfilled" && walletResult.value) setDashboard(walletResult.value);
-      else setDashboard({ positions: [], createdMarkets: [], activity: [], totalStaked: 0, claimableCount: 0 });
+      else setDashboard({ positions: [], createdMarkets: [], activity: [], totalStaked: 0, claimableCount: 0, warnings: { positions: [], createdMarkets: [], activity: null, activityLookbackLimited: false } });
       if (account && walletResult.status === "rejected") throw walletResult.reason;
     } catch (err) {
       console.error("Dashboard data:", err);
-      setDashboardError(err?.message || "Could not load on-chain account activity.");
-    } finally { setDashboardLoading(false); }
+      if (requestId === dashboardRequest.current) setDashboardError(err?.message || "Could not load on-chain account activity.");
+    } finally { if (requestId === dashboardRequest.current) setDashboardLoading(false); }
   }, [account]);
 
   useEffect(() => { fetchMarkets(); }, [fetchMarkets]);
@@ -87,6 +96,8 @@ export default function Home({ account, navigationOpen = false, navigationSearch
 
       {dashboardError && <div role="alert" className="mb-5 rounded-xl border border-red-400/30 bg-red-500/10 p-4 text-sm text-red-100">{dashboardError}</div>}
 
+      {dashboard.warnings?.positions?.length > 0 && <div role="status" className="mb-4 rounded-xl border border-yellow-400/25 bg-yellow-500/10 p-3 text-xs text-yellow-100">Some market positions could not be verified from the blockchain. The positions shown below are partial; an empty list does not mean you have no positions.</div>}
+      {dashboard.warnings?.createdMarkets?.length > 0 && <div role="status" className="mb-4 rounded-xl border border-yellow-400/25 bg-yellow-500/10 p-3 text-xs text-yellow-100">Some created markets could not be loaded. The list below may be incomplete.</div>}
       <section className="mb-8 grid gap-5 lg:grid-cols-2">
         <div className="group relative overflow-hidden rounded-2xl border border-apmGreen/25 bg-gradient-to-br from-[#102319] via-[#101a1a] to-[#10151b] p-4 shadow-[0_14px_34px_rgba(0,0,0,.18)] transition duration-300 hover:-translate-y-1 hover:border-apmGreen/40 hover:shadow-[0_18px_40px_rgba(0,0,0,.28)] sm:p-5">
           <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-white/[.035] blur-2xl" />
@@ -103,7 +114,7 @@ export default function Home({ account, navigationOpen = false, navigationSearch
       <section className="group relative mb-8 overflow-hidden rounded-2xl border border-apmGreen/25 bg-gradient-to-br from-[#102319] via-[#101a1a] to-[#10151b] p-4 shadow-[0_14px_34px_rgba(0,0,0,.18)] transition duration-300 hover:border-apmGreen/40 hover:shadow-[0_18px_40px_rgba(0,0,0,.28)] sm:p-5">
         <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-white/[.035] blur-2xl" />
         <div className="relative mb-4 flex items-center justify-between"><h2 className="text-lg font-bold text-apmGreen">Recent Transactions</h2><span className="text-xs text-white/40">Latest on-chain activity</span></div>
-        {!account ? <p className="text-sm text-white/45">Connect a wallet to view your transaction history.</p> : dashboard.activity.length === 0 ? <p className="text-sm text-white/45">No stake or reward transactions found for this wallet.</p> : <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead className="text-xs text-white/40"><tr><th className="pb-3 pr-3 font-medium">Activity</th><th className="pb-3 pr-3 font-medium">Market</th><th className="pb-3 pr-3 font-medium">Amount</th><th className="pb-3 font-medium">Transaction</th></tr></thead><tbody>{dashboard.activity.map(item => <tr key={item.id} className="border-t border-white/10"><td className="py-3 pr-3 text-apmGreen">{item.type}</td><td className="max-w-[220px] truncate py-3 pr-3">{item.market}</td><td className="py-3 pr-3">{compact(item.amount)} APM</td><td className="py-3"><a className="text-apmGold hover:underline" href={`https://testnet.bscscan.com/tx/${item.txHash}`} target="_blank" rel="noreferrer">{item.txHash.slice(0, 8)}…</a></td></tr>)}</tbody></table></div>}
+        {!account ? <p className="text-sm text-white/45">Connect a wallet to view your transaction history.</p> : <>{dashboard.warnings?.activityLookbackLimited && <p className="mb-2 text-xs text-yellow-100">Showing activity within the configured recent block window; older transactions may not appear.</p>}{dashboard.warnings?.activity && <p role="status" className="mb-2 text-xs text-yellow-100">{dashboard.warnings.activity}</p>}{dashboard.activity.length === 0 ? <p className="text-sm text-white/45">{dashboard.warnings?.activity ? "No complete transaction result is available because some history could not be verified." : "No stake or reward transactions found for this wallet."}</p> : <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead className="text-xs text-white/40"><tr><th className="pb-3 pr-3 font-medium">Activity</th><th className="pb-3 pr-3 font-medium">Market</th><th className="pb-3 pr-3 font-medium">Amount</th><th className="pb-3 font-medium">Transaction</th></tr></thead><tbody>{dashboard.activity.map(item => <tr key={item.id} className="border-t border-white/10"><td className="py-3 pr-3 text-apmGreen">{item.type}</td><td className="max-w-[220px] truncate py-3 pr-3">{item.market}</td><td className="py-3 pr-3">{compact(item.amount)} APM</td><td className="py-3"><a className="text-apmGold hover:underline" href={`https://testnet.bscscan.com/tx/${item.txHash}`} target="_blank" rel="noreferrer">{item.txHash.slice(0, 8)}…</a></td></tr>)}</tbody></table></div>}</>}
       </section>
 
       <section className="group relative mb-8 overflow-hidden rounded-2xl border border-apmGold/25 bg-gradient-to-br from-[#211b0a] via-[#171710] to-[#10151b] p-4 shadow-[0_14px_34px_rgba(0,0,0,.18)] transition duration-300 hover:border-apmGold/40 hover:shadow-[0_18px_40px_rgba(0,0,0,.28)] sm:p-5">
