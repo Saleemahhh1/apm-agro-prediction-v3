@@ -30,7 +30,7 @@ export default function MarketDetails({ account: connectedAccount }) {
       const [details, currentStatus, factoryOwner] = await Promise.all([
         getMarketById(id),
         getMarketStatus(id),
-        getFactoryOwner(),
+        getFactoryOwner(id),
       ]);
       setMarket(details);
       setStatus(currentStatus);
@@ -134,6 +134,14 @@ export default function MarketDetails({ account: connectedAccount }) {
 
       <div className="rounded-xl bg-darkBg/50 border border-white/10 p-4 mb-6">
         <p className="text-white/70">Total pool: <strong className="text-white">{market.totalLiquidity.toLocaleString()} APM</strong></p>
+        {market.version === 2 && (
+          <div className="mt-3 grid grid-cols-2 gap-3 text-xs text-white/60 sm:grid-cols-4">
+            <p>Unique participants: <strong className="text-white">{market.participantCount}</strong></p>
+            <p>YES participants: <strong className="text-white">{market.yesParticipantCount}</strong></p>
+            <p>NO participants: <strong className="text-white">{market.noParticipantCount}</strong></p>
+            <p>Positions: <strong className="text-white">{market.yesPositionCount + market.noPositionCount}</strong></p>
+          </div>
+        )}
         {status === "Resolved" && (
           <p className="mt-2 text-sm text-apmGold">
             {market.refundMode ? "Resolution: Refund" : `Winning outcome: ${market.winningChoice === 1 ? "YES" : "NO"}`}
@@ -184,7 +192,7 @@ export default function MarketDetails({ account: connectedAccount }) {
         </div>
       )}
 
-      <StakeModal open={openStake} onClose={() => setOpenStake(false)} outcome={selectedOutcome} marketId={id} onStake={refreshMarket} />
+      <StakeModal marketVersion={market.version || 1} open={openStake} onClose={() => setOpenStake(false)} outcome={selectedOutcome} marketId={id} onStake={refreshMarket} />
     </div>
   );
 }
