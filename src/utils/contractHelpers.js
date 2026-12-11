@@ -206,7 +206,7 @@ async function queryFilterInChunks(market, filter, fromBlock, toBlock) {
 
 export const getUserDashboard = async (walletAddress) => {
   if (!walletAddress) {
-    return { positions: [], createdMarkets: [], activity: [], totalStaked: 0, claimableCount: 0 };
+    return { positions: [], createdMarkets: [], activity: [], totalStaked: 0, claimableCount: 0, warnings: { positions: [], createdMarkets: [], activity: null, activityLookbackLimited: false } };
   }
 
   const factory = getReadFactoryContract();
@@ -219,6 +219,10 @@ export const getUserDashboard = async (walletAddress) => {
 
   // Keep RPC pressure bounded: a large market list must not fan out every
   // contract read at once and cause public BNB Testnet providers to rate-limit.
+  const positionErrors = [];
+  const createdMarketErrors = [];
+  let activityErrors = 0;
+  let activityLookbackLimited = false;
   const positions = await mapWithConcurrency(marketAddresses, 2, async (address) => {
     try {
       const market = await getMarketContract(address);
@@ -258,6 +262,7 @@ export const getUserDashboard = async (walletAddress) => {
       };
     } catch (error) {
       console.warn("Could not load position for market", address, error);
+      positionErrors.push({ marketId: address, message: error?.shortMessage || error?.message || "RPC read failed" });
       return null;
     }
   });
@@ -284,6 +289,7 @@ export const getUserDashboard = async (walletAddress) => {
       };
     } catch (error) {
       console.warn("Could not load V2 positions for market", address, error);
+      positionErrors.push({ marketId: address, message: error?.shortMessage || error?.message || "RPC read failed" });
       return null;
     }
   });
@@ -293,6 +299,7 @@ export const getUserDashboard = async (walletAddress) => {
       return await readMarket(address);
     } catch (error) {
       console.warn("Could not load created market", address, error);
+      createdMarketErrors.push({ marketId: address, message: error?.shortMessage || error?.message || "RPC read failed" });
       return null;
     }
   });
@@ -303,6 +310,7 @@ export const getUserDashboard = async (walletAddress) => {
   // sequentially. The optional lookback can be increased in Vercel without
   // changing contract logic; the default keeps public RPC requests manageable.
   let activity = [];
+  let activityError = null;
   try {
     const latestBlock = await getReadProvider().getBlockNumber();
     const configuredLookback = Number(import.meta.env.VITE_ACTIVITY_LOOKBACK_BLOCKS || 50000);
@@ -310,6 +318,7 @@ export const getUserDashboard = async (walletAddress) => {
       ? Math.floor(configuredLookback)
       : 50000;
     const fromBlock = Math.max(0, latestBlock - lookbackBlocks);
+    activityLookbackLimited = fromBlock > 0;
     const collected = [];
 
     const collectMarketActivity = async (address, version) => {
@@ -348,6 +357,7 @@ export const getUserDashboard = async (walletAddress) => {
           ...refunds.map(log => ({ id: log.transactionHash + "-refund-" + logId(log), market: question, marketId: address, version, type: "Refund claimed", amount: Number(formatUnits(log.args.amount, decimals)), positionId: version === 2 ? String(log.args.positionId) : undefined, txHash: log.transactionHash, blockNumber: log.blockNumber, logIndex: Number(log.index ?? log.logIndex ?? 0) }))
         );
       } catch (error) {
+        activityErrors += 1;
         console.warn("Could not load recent historical activity for market", address, "version", version, error);
       }
     };
@@ -356,8 +366,10 @@ export const getUserDashboard = async (walletAddress) => {
     for (const address of v2MarketAddresses) await collectMarketActivity(address, 2);
     activity = collected.sort((a, b) => b.blockNumber - a.blockNumber || b.logIndex - a.logIndex).slice(0, 30);
   } catch (error) {
+    activityError = error?.shortMessage || error?.message || "Recent transaction history could not be loaded.";
     console.warn("Could not load recent historical activity", error);
   }
+  if (!activityError && activityErrors > 0) activityError = "Some market transaction logs could not be retrieved. The list may be incomplete.";
 
   return {
     positions: activePositions,
@@ -365,6 +377,7 @@ export const getUserDashboard = async (walletAddress) => {
     activity,
     totalStaked: activePositions.reduce((sum, item) => sum + item.totalStake, 0),
     claimableCount: activePositions.reduce((count, item) => count + (item.version === 2 ? (item.claimablePositionIds || []).length : Number(item.claimable)), 0),
+    warnings: { positions: positionErrors, createdMarkets: createdMarketErrors, activity: activityError, activityLookbackLimited },
   };
 };
 
