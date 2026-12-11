@@ -19,6 +19,8 @@ test("wallet-link challenge issuance atomically stores a hashed, expiring nonce"
   assert.deepEqual(call.filter, { _id: id });
   assert.equal(call.update.$set.walletLinkNonceHash, hash("link-nonce"));
   assert.equal(call.update.$set.walletLinkNonceExpiresAt.toISOString(), "2026-12-11T12:05:00.000Z");
+  assert.ok(result.message.includes("\n"));
+  assert.equal(result.message.includes("\\n"), false);
   assert.deepEqual(result, {
     message: [
       "APM-Agro Wallet Ownership Verification",
@@ -27,7 +29,7 @@ test("wallet-link challenge issuance atomically stores a hashed, expiring nonce"
       `Account: ${id}`,
       "Nonce: link-nonce",
       "Issued At: 2026-12-11T12:00:00.000Z"
-    ].join("\\n"),
+    ].join("\n"),
     expiresInSeconds: 300
   });
 });
