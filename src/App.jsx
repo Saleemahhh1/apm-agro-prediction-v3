@@ -5,6 +5,7 @@ import Landing from "./pages/Landing";
 import GetStartedModal from "./components/GetStartedModal";
 import Home from "./pages/Home";
 import MarketDetails from "./pages/MarketDetails";
+import MarketStatusDashboard from "./pages/MarketStatusDashboard";
 import PasswordReset from "./pages/PasswordReset";
 import { auth } from "./utils/Auth";
 import { authApi } from "./utils/authApi";
@@ -193,6 +194,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={authed ? <Home account={account} navigationOpen={navigationOpen} navigationSearch={navigationSearch} onCloseNavigation={() => setNavigationOpen(false)} onLogout={handleLogout} /> : <Landing onGetStarted={() => { setAuthNotice(""); setAuthView("welcome"); setShowModal(true); }} />} />
         <Route path="/market/:id" element={<MarketDetails account={account} />} />
+        <Route path="/markets/:status" element={<MarketStatusDashboard />} />
         <Route path="/reset-password" element={<PasswordReset />} />
         <Route path="*" element={<Landing onGetStarted={() => setShowModal(true)} />} />
       </Routes>
