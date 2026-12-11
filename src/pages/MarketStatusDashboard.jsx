@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { allMarkets } from "../utils/contractHelpers";
 import MarketCard from "../components/MarketCard";
@@ -16,17 +16,22 @@ export default function MarketStatusDashboard() {
   const [markets, setMarkets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const requestSequence = useRef(0);
 
   const loadMarkets = useCallback(async () => {
+    const requestId = ++requestSequence.current;
     setLoading(true);
     setError("");
     try {
-      setMarkets(await allMarkets());
+      const nextMarkets = await allMarkets();
+      if (requestId === requestSequence.current) setMarkets(nextMarkets);
     } catch (loadError) {
       console.error("Failed to load status dashboard markets:", loadError);
-      setError(loadError?.shortMessage || loadError?.message || "Unable to load markets. Check the BNB Testnet RPC and factory configuration.");
+      if (requestId === requestSequence.current) {
+        setError(loadError?.shortMessage || loadError?.message || "Unable to load markets. Check the BNB Testnet RPC and factory configuration.");
+      }
     } finally {
-      setLoading(false);
+      if (requestId === requestSequence.current) setLoading(false);
     }
   }, []);
 
