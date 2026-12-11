@@ -37,8 +37,10 @@ export default function MarketCard({ market }) {
       onClick={handleClick}
       className="bg-darkBg/50 border border-white/10 p-5 rounded-2xl shadow-lg cursor-pointer hover:scale-105 transition-transform duration-200"
     >
-      <div className={`inline-block px-3 py-1 rounded-full text-sm font-semibold mb-3 ${statusColors[market.status] || "bg-white/10 text-white"}`}>
-        {market.status}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <span className={`inline-block rounded-full px-3 py-1 text-sm font-semibold ${statusColors[market.status] || "bg-white/10 text-white"}`}>{market.status}</span>
+        {market.version === 2 && <span className="rounded-full border border-apmGold/30 bg-apmGold/10 px-2.5 py-1 text-[10px] font-bold text-apmGold">V2 · 100 APM min</span>}
+        {market.version === 2 && Number.isFinite(market.participantCount) && <span className="text-[10px] text-white/45">{market.participantCount} participants</span>}
       </div>
 
       <h2 className="text-xl font-bold mb-2">{market.question}</h2>
