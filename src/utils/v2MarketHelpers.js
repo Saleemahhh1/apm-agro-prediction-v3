@@ -15,6 +15,20 @@ function requireAddress(value, label) {
   return value;
 }
 
+async function mapWithConcurrency(items, limit, mapper) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) {
+      const index = nextIndex++;
+      if (index >= items.length) return;
+      results[index] = await mapper(items[index], index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
 function getReadProvider() {
   if (readProvider) return readProvider;
   const rpcUrl = import.meta.env.VITE_BNB_RPC_URL || import.meta.env.VITE_RPC_URL;
@@ -82,7 +96,7 @@ export async function readV2Market(marketAddress) {
 export async function getV2Markets() {
   const factory = getV2Factory(true);
   const addresses = await factory.getAllMarkets();
-  return Promise.all(addresses.map(readV2Market));
+  return mapWithConcurrency(addresses, 3, readV2Market);
 }
 
 export async function createV2Market({ question, deadline }) {
@@ -151,7 +165,7 @@ export async function getV2UserPositions(marketAddress, walletAddress) {
     if (page.length < pageSize) break;
   }
   const wallet = walletAddress.toLowerCase();
-  const positions = await Promise.all(ids.map(async id => {
+  const positions = await mapWithConcurrency(ids, 4, async id => {
     const [owner, choice, amount, claimed] = await market.positions(id);
     if (String(owner).toLowerCase() !== wallet) throw new Error("V2 position ownership mismatch. Claiming is blocked.");
     const isWinning = refundMode || Number(choice) === Number(winningChoice);
@@ -161,7 +175,7 @@ export async function getV2UserPositions(marketAddress, walletAddress) {
       claimable: Boolean(resolved && isWinning && !claimed),
       refundMode: Boolean(refundMode), claimFee: refundMode ? "0" : "10"
     };
-  }));
+  });
   return positions;
 }
 
