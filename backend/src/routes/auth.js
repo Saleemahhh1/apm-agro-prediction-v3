@@ -268,7 +268,6 @@ router.post("/password-change/confirm", requireAuth, async (req, res, next) => {
       return res.status(400).json({ message: "The verification code is missing or expired. Request a new code." });
     }
     const otpHash = user.passwordChangeOtpHash;
-    const otpExpiry = user.passwordChangeOtpExpiresAt;
     const attempts = user.passwordChangeOtpAttempts || 0;
     if (attempts >= 5) {
       await User.updateOne(
@@ -302,7 +301,6 @@ router.post("/password-change/confirm", requireAuth, async (req, res, next) => {
         $set: { passwordHash },
         $inc: { sessionVersion: 1 },
         $unset: { passwordChangeOtpHash: "", passwordChangeOtpExpiresAt: "", passwordChangeOtpLastSentAt: "" },
-        $setOnInsert: {}
       },
       { new: true, runValidators: true }
     );
