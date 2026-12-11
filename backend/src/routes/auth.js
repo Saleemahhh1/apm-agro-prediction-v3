@@ -128,7 +128,7 @@ router.post("/resend-verification", async (req, res, next) => {
           emailVerificationLastSentAt: now
         }
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!issuedUser) return res.json({ message });
     try {
@@ -167,7 +167,7 @@ router.get("/verify-email", async (req, res, next) => {
         $set: { emailVerifiedAt: new Date() },
         $unset: { emailVerificationTokenHash: "", emailVerificationExpiresAt: "", emailVerificationLastSentAt: "" }
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!user) return res.redirect(`${frontend()}/?emailVerification=expired`);
     return res.redirect(`${frontend()}/?emailVerification=success`);
@@ -214,7 +214,7 @@ router.post("/forgot-password", async (req, res, next) => {
           passwordResetLastSentAt: now
         }
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!issuedUser) return res.json({ message: responseMessage });
     const link = `${frontend()}/reset-password?token=${encodeURIComponent(rawToken)}`;
@@ -258,7 +258,7 @@ router.post("/reset-password", async (req, res, next) => {
         $inc: { sessionVersion: 1 },
         $unset: { passwordResetTokenHash: "", passwordResetExpiresAt: "" }
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!user) return res.status(400).json({ message: "This password reset link is invalid, expired, or has already been used." });
     res.clearCookie(cookieName(), { ...cookieOptions(), maxAge: undefined });
@@ -294,7 +294,7 @@ router.post("/password-change/request", requireAuth, async (req, res, next) => {
           passwordChangeOtpLastSentAt: new Date(now)
         }
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!issuedUser) {
       const account = await User.exists({ _id: req.user.id });
@@ -347,7 +347,7 @@ router.post("/password-change/confirm", requireAuth, async (req, res, next) => {
       const failedAttempt = await User.findOneAndUpdate(
         { _id: user._id, passwordChangeOtpHash: otpHash, passwordChangeOtpExpiresAt: { $gt: new Date() }, passwordChangeOtpAttempts: { $lt: 5 } },
         { $inc: { passwordChangeOtpAttempts: 1 } },
-        { new: true, projection: { passwordChangeOtpAttempts: 1 } }
+        { returnDocument: "after", projection: { passwordChangeOtpAttempts: 1 } }
       );
       if (!failedAttempt) {
         return res.status(429).json({ message: "The verification code expired, was replaced, or has reached its attempt limit. Request a new code." });
@@ -369,7 +369,7 @@ router.post("/password-change/confirm", requireAuth, async (req, res, next) => {
         $inc: { sessionVersion: 1 },
         $unset: { passwordChangeOtpHash: "", passwordChangeOtpExpiresAt: "", passwordChangeOtpLastSentAt: "" },
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!changedUser) {
       return res.status(400).json({ message: "The verification code expired, was replaced, or has already been used. Request a new code." });
@@ -424,7 +424,7 @@ router.post("/wallet-link/verify", requireAuth, async (req, res, next) => {
         $set: { walletAddress: address.toLowerCase() },
         $unset: { walletLinkNonceHash: "", walletLinkNonceExpiresAt: "" }
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!linkedUser) return res.status(400).json({ message: "This wallet verification challenge has already been used or expired. Request a new challenge." });
     return res.json({ message: "Wallet ownership verified and linked successfully.", user: publicUser(linkedUser) });
@@ -477,7 +477,7 @@ router.post("/wallet-login/verify", async (req, res, next) => {
         $inc: { sessionVersion: 1 },
         $set: { lastLoginAt: new Date() }
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!recoveredUser) return res.status(400).json({ message: "This wallet recovery request has expired or was already used. Request a new one." });
     const token = jwt.sign(
@@ -538,7 +538,7 @@ router.delete("/wallet-link", requireAuth, async (req, res, next) => {
           walletLoginNonceExpiresAt: ""
         }
       },
-      { new: true, runValidators: true }
+      { returnDocument: "after", runValidators: true }
     );
     if (!unlinkedUser) {
       return res.status(409).json({ message: "Your account credentials changed during this request. Sign in again and retry wallet unlinking." });
