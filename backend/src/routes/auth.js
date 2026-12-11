@@ -81,7 +81,8 @@ router.post("/register", async (req, res, next) => {
       acceptedTermsAt: new Date(), acceptedTermsVersion: termsVersion,
       passwordHash: await bcrypt.hash(password, 12),
       emailVerificationTokenHash: hashToken(rawToken),
-      emailVerificationExpiresAt: new Date(Date.now() + minutes("EMAIL_TOKEN_TTL_MINUTES", 30) * 60_000)
+      emailVerificationExpiresAt: new Date(Date.now() + minutes("EMAIL_TOKEN_TTL_MINUTES", 30) * 60_000),
+      emailVerificationLastSentAt: new Date()
     });
 
     try {
@@ -102,32 +103,43 @@ router.post("/resend-verification", async (req, res, next) => {
   try {
     if (!isEmailConfigured()) return res.status(503).json({ message: "Email verification is temporarily unavailable. Please try again later." });
     const email = String(req.body?.email || "").trim().toLowerCase();
-    const user = await User.findOne({ email }).select("+emailVerificationTokenHash +emailVerificationExpiresAt");
     const message = "If the account exists and is not yet verified, a new confirmation link will be sent.";
-    if (!user || user.emailVerifiedAt) return res.json({ message });
     const rawToken = makeToken();
-    // Validate configuration before replacing the previous working token.
+    // A database-backed cooldown serializes token issuance across app instances.
     const link = publicApiBase() + "/api/auth/verify-email?token=" + encodeURIComponent(rawToken);
     const issuedTokenHash = hashToken(rawToken);
-    const issuedTokenExpiry = new Date(Date.now() + minutes("EMAIL_TOKEN_TTL_MINUTES", 30) * 60_000);
+    const now = new Date();
     const issuedUser = await User.findOneAndUpdate(
-      { _id: user._id, emailVerifiedAt: null },
-      { $set: { emailVerificationTokenHash: issuedTokenHash, emailVerificationExpiresAt: issuedTokenExpiry } },
+      {
+        email,
+        emailVerifiedAt: null,
+        $or: [
+          { emailVerificationLastSentAt: { $exists: false } },
+          { emailVerificationLastSentAt: null },
+          { emailVerificationLastSentAt: { $lte: new Date(now.getTime() - 60_000) } }
+        ]
+      },
+      {
+        $set: {
+          emailVerificationTokenHash: issuedTokenHash,
+          emailVerificationExpiresAt: new Date(now.getTime() + minutes("EMAIL_TOKEN_TTL_MINUTES", 30) * 60_000),
+          emailVerificationLastSentAt: now
+        }
+      },
       { new: true, runValidators: true }
     );
     if (!issuedUser) return res.json({ message });
     try {
       await sendEmail({
-        to: user.email,
+        to: issuedUser.email,
         subject: "Your new APM-Agro confirmation link",
         html: `<p>Please confirm your APM-Agro email address.</p><p><a href="${link}">Confirm email address</a></p><p>This link expires in ${minutes("EMAIL_TOKEN_TTL_MINUTES", 30)} minutes.</p>`
       });
     } catch (emailError) {
-      // Roll back only this request's token. Never overwrite a newer token
-      // issued by a concurrent resend request.
+      // Roll back only this request's token, never a newer request's token.
       await User.updateOne(
-        { _id: user._id, emailVerificationTokenHash: issuedTokenHash },
-        { $unset: { emailVerificationTokenHash: "", emailVerificationExpiresAt: "" } }
+        { _id: issuedUser._id, emailVerificationTokenHash: issuedTokenHash },
+        { $unset: { emailVerificationTokenHash: "", emailVerificationExpiresAt: "", emailVerificationLastSentAt: "" } }
       );
       throw emailError;
     }
@@ -171,30 +183,42 @@ router.post("/forgot-password", async (req, res, next) => {
   try {
     if (!isEmailConfigured()) return res.status(503).json({ message: "Password recovery is temporarily unavailable because email delivery has not been configured yet." });
     const email = String(req.body?.email || "").trim().toLowerCase();
-    const user = await User.findOne({ email }).select("+passwordResetTokenHash +passwordResetExpiresAt");
     const responseMessage = "If an account exists for that email, a password reset link will be sent.";
-    if (!user || !user.emailVerifiedAt) return res.json({ message: responseMessage });
     const rawToken = makeToken();
     const issuedTokenHash = hashToken(rawToken);
-    const issuedTokenExpiry = new Date(Date.now() + minutes("PASSWORD_RESET_TTL_MINUTES", 30) * 60_000);
+    const now = new Date();
     const issuedUser = await User.findOneAndUpdate(
-      { _id: user._id, emailVerifiedAt: { $ne: null } },
-      { $set: { passwordResetTokenHash: issuedTokenHash, passwordResetExpiresAt: issuedTokenExpiry } },
+      {
+        email,
+        emailVerifiedAt: { $ne: null },
+        $or: [
+          { passwordResetLastSentAt: { $exists: false } },
+          { passwordResetLastSentAt: null },
+          { passwordResetLastSentAt: { $lte: new Date(now.getTime() - 60_000) } }
+        ]
+      },
+      {
+        $set: {
+          passwordResetTokenHash: issuedTokenHash,
+          passwordResetExpiresAt: new Date(now.getTime() + minutes("PASSWORD_RESET_TTL_MINUTES", 30) * 60_000),
+          passwordResetLastSentAt: now
+        }
+      },
       { new: true, runValidators: true }
     );
     if (!issuedUser) return res.json({ message: responseMessage });
     const link = `${frontend()}/reset-password?token=${encodeURIComponent(rawToken)}`;
     try {
       await sendEmail({
-        to: user.email,
+        to: issuedUser.email,
         subject: "Reset your APM-Agro password",
         html: `<p>We received a request to reset your APM-Agro password.</p><p><a href="${link}">Reset password</a></p><p>This link expires in ${minutes("PASSWORD_RESET_TTL_MINUTES", 30)} minutes. If you did not request this, ignore this email.</p>`
       });
     } catch (emailError) {
       // Roll back only this request's token; a concurrent newer request wins.
       await User.updateOne(
-        { _id: user._id, passwordResetTokenHash: issuedTokenHash },
-        { $unset: { passwordResetTokenHash: "", passwordResetExpiresAt: "" } }
+        { _id: issuedUser._id, passwordResetTokenHash: issuedTokenHash },
+        { $unset: { passwordResetTokenHash: "", passwordResetExpiresAt: "", passwordResetLastSentAt: "" } }
       );
       throw emailError;
     }
