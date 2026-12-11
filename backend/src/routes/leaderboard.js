@@ -33,7 +33,7 @@ router.get("/", limiter, async (_req, res) => {
     cache = { key, value: result, expiresAt: Date.now() + CACHE_TTL_MS };
     return res.json({ ...result, cached: false });
   } catch (error) {
-    console.error("Leaderboard indexer unavailable:", error.message);
+    console.error("Leaderboard indexer unavailable:", { name: error?.name || "Error", code: typeof error?.code === "string" || typeof error?.code === "number" ? error.code : null });
     return res.status(503).json({
       status: "unavailable",
       message: "Verified leaderboard data is temporarily unavailable. No estimated or fabricated rankings are shown."
