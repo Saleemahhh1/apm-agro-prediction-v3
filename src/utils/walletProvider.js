@@ -18,3 +18,17 @@ export function getMetaMaskProvider() {
     || providers.find((provider) => provider.isMetaMask)
     || null;
 }
+
+export async function assertActiveWallet(expectedAddress) {
+  if (!expectedAddress) throw new Error("Expected wallet address is required.");
+  const provider = getActiveWalletProvider();
+  if (!provider || typeof provider.request !== "function") {
+    throw new Error("The active wallet provider is unavailable. Reconnect your wallet before continuing.");
+  }
+  const accounts = await provider.request({ method: "eth_accounts" });
+  const activeAddress = Array.isArray(accounts) ? accounts[0] : null;
+  if (!activeAddress || activeAddress.toLowerCase() !== expectedAddress.toLowerCase()) {
+    throw new Error("Wallet changed during this operation. Reconnect the original wallet and retry.");
+  }
+  return activeAddress;
+}
