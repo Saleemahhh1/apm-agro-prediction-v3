@@ -70,7 +70,7 @@ router.get("/quotes", async (_req, res) => {
     cached = { key: cacheKey, value: result, expiresAt: Date.now() + CACHE_TTL_MS };
     return res.json({ ...result, cached: false });
   } catch (error) {
-    console.error("CoinGecko market quote provider error:", error.message);
+    console.error("CoinGecko market quote provider error:", { name: error?.name || "Error", code: typeof error?.code === "string" || typeof error?.code === "number" ? error.code : null });
     if (cached.key === cacheKey && cached.value) return res.json({ ...cached.value, cached: true, stale: true });
     return res.status(502).json({ message: "Market price provider is temporarily unavailable." });
   }
