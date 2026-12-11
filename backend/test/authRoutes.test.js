@@ -393,7 +393,7 @@ test("wallet recovery route rejects a challenge that another request already con
     `Account: ${userId}`,
     `Nonce: ${nonce}`,
     `Issued At: ${new Date().toISOString()}`
-  ].join("\\n");
+  ].join("\n");
   const signature = await wallet.signMessage(message);
   const base = await withServer(t);
   const response = await fetch(`${base}/api/auth/wallet-login/verify`, {
