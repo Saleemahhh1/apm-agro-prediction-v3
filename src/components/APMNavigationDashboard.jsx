@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { authApi } from "../utils/authApi";
 import RegionalCommodityPrices from "./RegionalCommodityPrices";
 import GlobalCommodityPrices from "./GlobalCommodityPrices";
@@ -210,10 +210,18 @@ function LogoutDashboard({ onConfirm, onCancel }) {
   </div>;
 }
 
-function WatchlistPanel({ account, markets }) {
-  const storageKey = "apm-watchlist:" + (account || "email-account");
+function WatchlistPanel({ account, profile, markets }) {
+  // Prefer the authenticated APM account ID; wallet/email are only stable
+  // fallbacks for device cache names. Never share a generic anonymous key.
+  const identity = String(profile?.id || account || profile?.walletAddress || profile?.email || "").trim().toLowerCase();
+  const storageKey = identity ? "apm-watchlist:" + identity : null;
+  const requestSequence = useRef(0);
   const [saved, setSaved] = useState(() => {
-    try { return JSON.parse(localStorage.getItem(storageKey) || "[]"); } catch { return []; }
+    if (!storageKey) return [];
+    try {
+      const value = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      return Array.isArray(value) ? value.filter(entry => typeof entry === "string") : [];
+    } catch { return []; }
   });
   const [item, setItem] = useState("");
   const [syncStatus, setSyncStatus] = useState("Checking account sync…");
@@ -221,29 +229,51 @@ function WatchlistPanel({ account, markets }) {
 
   useEffect(() => {
     let active = true;
+    const sequence = ++requestSequence.current;
+    setSaved(() => {
+      if (!storageKey) return [];
+      try {
+        const value = JSON.parse(localStorage.getItem(storageKey) || "[]");
+        return Array.isArray(value) ? value.filter(entry => typeof entry === "string") : [];
+      } catch { return []; }
+    });
+    if (!identity) {
+      setSyncStatus("Connect or sign in to save a private watchlist");
+      return () => { active = false; };
+    }
     authApi.getWatchlist().then(result => {
-      if (!active) return;
+      if (!active || sequence !== requestSequence.current) return;
       const items = Array.isArray(result.items) ? result.items : [];
       setSaved(items);
-      try { localStorage.setItem(storageKey, JSON.stringify(items)); } catch { /* Account storage remains authoritative. */ }
+      try { if (storageKey) localStorage.setItem(storageKey, JSON.stringify(items)); } catch { /* Account storage remains authoritative. */ }
       setSyncStatus("Synced with your APM account");
     }).catch(() => {
-      if (active) setSyncStatus("Device-only mode · sign in to sync across devices");
+      if (active && sequence === requestSequence.current) setSyncStatus("Device-only mode · sign in to sync across devices");
     });
     return () => { active = false; };
-  }, [storageKey]);
+  }, [storageKey, identity]);
 
   const save = async next => {
+    const sequence = ++requestSequence.current;
     setSaved(next);
-    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Continue with server save when available. */ }
+    try { if (storageKey) localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* Continue with server save when available. */ }
+    if (!identity) {
+      setSyncStatus("Connect or sign in to sync this watchlist");
+      return;
+    }
     setBusy(true);
     try {
       const result = await authApi.updateWatchlist(next);
-      setSaved(Array.isArray(result.items) ? result.items : next);
+      if (sequence !== requestSequence.current) return;
+      const serverItems = Array.isArray(result.items) ? result.items : next;
+      setSaved(serverItems);
+      try { if (storageKey) localStorage.setItem(storageKey, JSON.stringify(serverItems)); } catch { /* Server remains authoritative. */ }
       setSyncStatus("Synced with your APM account");
     } catch {
-      setSyncStatus("Saved on this device only · sign in to sync across devices");
-    } finally { setBusy(false); }
+      if (sequence === requestSequence.current) setSyncStatus("Saved on this device only · sign in to sync across devices");
+    } finally {
+      if (sequence === requestSequence.current) setBusy(false);
+    }
   };
 
   const add = event => {
@@ -292,7 +322,7 @@ export default function APMNavigationDashboard({ account, profile, onProfileUpda
     if (active === "global") return <GlobalCommodityPrices />;
     if (active === "futures") return <FuturesMarkets />;
     if (active === "ai") return <AIHelper />;
-    if (active === "watchlist") return <WatchlistPanel account={account || profile?.email} markets={markets} />;
+    if (active === "watchlist") return <WatchlistPanel account={account} profile={profile} markets={markets} />;
     if (active === "leaderboard") return <LeaderboardPanel account={account} profile={profile} />;
     if (active === "explorer") return <ExplorerPanel />;
     if (active === "wallet-security") return <WalletSecurityCenter account={account} profile={profile} onProfileUpdated={onProfileUpdated} />;
