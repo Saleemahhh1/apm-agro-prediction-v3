@@ -91,3 +91,17 @@ test("records member ranking history for resolved prediction days", () => {
   assert.equal(member.rankingHistory.at(-1).rank, 1);
   assert.equal(member.rankingHistory.at(-1).points, 20);
 });
+
+
+test("multiple V2 positions on the same outcome count as one market prediction", () => {
+  const result = buildLeaderboard({
+    now: NOW,
+    bets: [
+      bet(A, M1, "YES", 100, NOW - 1000, "YES", "position-1"),
+      bet(A, M1, "YES", 250, NOW - 900, "YES", "position-2")
+    ]
+  });
+  assert.equal(result.daily.length, 1);
+  assert.equal(result.daily[0].correct, 1);
+  assert.equal(result.daily[0].points, 10);
+});
