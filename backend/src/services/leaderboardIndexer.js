@@ -233,14 +233,14 @@ export async function loadOnChainLeaderboard({ now = Date.now() } = {}) {
       cursors.push({ version: config.version, factoryAddress: config.factoryAddress, lastIndexedBlock: cursor.lastIndexedBlock });
       const markets = await LeaderboardMarket.find({
         chainId: config.chainId, factoryAddress: config.factoryAddress, resolvedAt: { $ne: null }
-      }).select("marketAddress winningChoice refundMode resolvedAt").lean();
+      }).select("factoryAddress marketAddress winningChoice refundMode resolvedAt").lean();
       allMarkets.push(...markets);
       const marketAddresses = markets.map(market => market.marketAddress);
       if (marketAddresses.length) {
         const bets = await LeaderboardBet.find({
           chainId: config.chainId, factoryAddress: config.factoryAddress,
           marketAddress: { $in: marketAddresses }
-        }).select("eventId marketAddress walletAddress choice").lean();
+        }).select("eventId factoryAddress marketAddress walletAddress choice").lean();
         allStoredBets.push(...bets);
       }
     }
@@ -250,9 +250,9 @@ export async function loadOnChainLeaderboard({ now = Date.now() } = {}) {
           .select("walletAddress fullName").lean()
       : [];
     const eligibleWallets = new Set(profiles.map(profile => String(profile.walletAddress).toLowerCase()));
-    const marketMap = new Map(allMarkets.map(market => [market.marketAddress, market]));
+    const marketMap = new Map(allMarkets.map(market => [market.factoryAddress + ":" + market.marketAddress, market]));
     const bets = allStoredBets.filter(bet => eligibleWallets.has(bet.walletAddress)).map(bet => {
-      const market = marketMap.get(bet.marketAddress);
+      const market = marketMap.get(bet.factoryAddress + ":" + bet.marketAddress);
       if (!market) return null;
       return {
         wallet: bet.walletAddress, market: bet.marketAddress, choice: bet.choice,
