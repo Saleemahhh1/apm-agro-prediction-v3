@@ -450,16 +450,18 @@ router.post("/wallet-login/verify", async (req, res, next) => {
     });
     if (!verification.ok) return res.status(400).json({ message: verification.message });
 
-    // Atomically consume the one-time challenge to prevent replay.
+    // Consume the challenge, revoke older sessions, and record login in one
+    // atomic operation. A failed follow-up save cannot strand the consumed nonce.
     const recoveredUser = await User.findOneAndUpdate(
       { _id: user._id, walletLoginNonceHash: user.walletLoginNonceHash, walletLoginNonceExpiresAt: { $gt: new Date() } },
-      { $unset: { walletLoginNonceHash: "", walletLoginNonceExpiresAt: "" } },
-      { new: true }
+      {
+        $unset: { walletLoginNonceHash: "", walletLoginNonceExpiresAt: "" },
+        $inc: { sessionVersion: 1 },
+        $set: { lastLoginAt: new Date() }
+      },
+      { new: true, runValidators: true }
     );
     if (!recoveredUser) return res.status(400).json({ message: "This wallet recovery request has expired or was already used. Request a new one." });
-    recoveredUser.sessionVersion = (recoveredUser.sessionVersion || 0) + 1;
-    recoveredUser.lastLoginAt = new Date();
-    await recoveredUser.save();
     const token = jwt.sign(
       { sv: recoveredUser.sessionVersion || 0 },
       process.env.JWT_SECRET,
