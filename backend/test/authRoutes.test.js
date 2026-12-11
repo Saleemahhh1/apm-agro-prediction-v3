@@ -230,3 +230,83 @@ test("wallet unlink conditionally matches the verified password hash", async t =
   assert.equal("walletAddress" in updateCall.update.$unset, true);
   assert.equal("walletLoginNonceHash" in updateCall.update.$unset, true);
 });
+
+
+test("resend-verification atomically issues a hashed token and sends only to an unverified account", async t => {
+  setEnv(t, {
+    RESEND_API_KEY: "test-resend-key",
+    EMAIL_FROM: "APM Test <test@example.com>",
+    API_PUBLIC_URL: "https://api.example.test"
+  });
+  let issuance;
+  let delivery;
+  t.mock.method(User, "findOneAndUpdate", async (filter, update, options) => {
+    issuance = { filter, update, options };
+    return { _id: "0123456789abcdef01234567", email: "farmer@example.com" };
+  });
+  const originalFetch = globalThis.fetch.bind(globalThis);
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url).startsWith("https://api.resend.com/emails")) {
+      delivery = { url: String(url), options, body: JSON.parse(options.body) };
+      return new Response(JSON.stringify({ id: "email-test-id" }), {
+        status: 200,
+        headers: { "content-type": "application/json" }
+      });
+    }
+    return originalFetch(url, options);
+  });
+  const base = await withServer(t);
+  const response = await fetch(`${base}/api/auth/resend-verification`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: " Farmer@Example.com " })
+  });
+  assert.equal(response.status, 200);
+  assert.equal(issuance.filter.email, "farmer@example.com");
+  assert.deepEqual(issuance.filter.emailVerifiedAt, null);
+  assert.equal(issuance.update.$set.emailVerificationTokenHash.length, 64);
+  assert.equal(issuance.update.$set.emailVerificationExpiresAt instanceof Date, true);
+  assert.equal(issuance.update.$set.emailVerificationLastSentAt instanceof Date, true);
+  assert.equal(delivery.body.to[0], "farmer@example.com");
+  assert.match(delivery.body.html, /https:\/\/api\.example\.test\/api\/auth\/verify-email\?token=/);
+  assert.equal(delivery.body.html.includes(issuance.update.$set.emailVerificationTokenHash), false);
+});
+
+test("failed verification-email delivery revokes only the issued token and keeps the cooldown", async t => {
+  setEnv(t, {
+    RESEND_API_KEY: "test-resend-key",
+    EMAIL_FROM: "APM Test <test@example.com>",
+    API_PUBLIC_URL: "https://api.example.test"
+  });
+  let issuance;
+  let rollback;
+  t.mock.method(User, "findOneAndUpdate", async (filter, update, options) => {
+    issuance = { filter, update, options };
+    return { _id: "0123456789abcdef01234567", email: "farmer@example.com" };
+  });
+  t.mock.method(User, "updateOne", async (filter, update) => {
+    rollback = { filter, update };
+    return { modifiedCount: 1 };
+  });
+  const originalFetch = globalThis.fetch.bind(globalThis);
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url).startsWith("https://api.resend.com/emails")) {
+      return new Response("provider response must remain private", { status: 503 });
+    }
+    return originalFetch(url, options);
+  });
+  const base = await withServer(t);
+  const response = await fetch(`${base}/api/auth/resend-verification`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ email: "farmer@example.com" })
+  });
+  assert.equal(response.status, 500);
+  assert.equal(rollback.filter._id, "0123456789abcdef01234567");
+  assert.equal(rollback.filter.emailVerificationTokenHash, issuance.update.$set.emailVerificationTokenHash);
+  assert.deepEqual(rollback.update.$unset, {
+    emailVerificationTokenHash: "",
+    emailVerificationExpiresAt: ""
+  });
+  assert.equal("emailVerificationLastSentAt" in rollback.update.$unset, false);
+});
