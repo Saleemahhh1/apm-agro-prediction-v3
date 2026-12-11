@@ -213,8 +213,8 @@ export const getUserDashboard = async (walletAddress) => {
   const [marketAddresses, createdAddresses, v2MarketAddresses, v2CreatedAddresses] = await Promise.all([
     factory.getAllMarkets(),
     factory.getUserMarkets(walletAddress),
-    addresses.factoryV2 ? getV2Factory(true).then(v2 => v2.getAllMarkets()) : Promise.resolve([]),
-    addresses.factoryV2 ? getV2Factory(true).then(v2 => v2.getUserMarkets(walletAddress)) : Promise.resolve([])
+    addresses.factoryV2 ? getV2Factory(true).getAllMarkets() : Promise.resolve([]),
+    addresses.factoryV2 ? getV2Factory(true).getUserMarkets(walletAddress) : Promise.resolve([])
   ]);
 
   // Keep RPC pressure bounded: a large market list must not fan out every
