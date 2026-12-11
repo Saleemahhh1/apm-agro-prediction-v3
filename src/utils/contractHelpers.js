@@ -210,9 +210,11 @@ export const getUserDashboard = async (walletAddress) => {
   }
 
   const factory = getReadFactoryContract();
-  const [marketAddresses, createdAddresses] = await Promise.all([
+  const [marketAddresses, createdAddresses, v2MarketAddresses, v2CreatedAddresses] = await Promise.all([
     factory.getAllMarkets(),
     factory.getUserMarkets(walletAddress),
+    addresses.factoryV2 ? getV2Factory(true).then(v2 => v2.getAllMarkets()) : Promise.resolve([]),
+    addresses.factoryV2 ? getV2Factory(true).then(v2 => v2.getUserMarkets(walletAddress)) : Promise.resolve([])
   ]);
 
   // Keep RPC pressure bounded: a large market list must not fan out every
@@ -260,7 +262,33 @@ export const getUserDashboard = async (walletAddress) => {
     }
   });
 
-  const createdMarkets = await mapWithConcurrency(createdAddresses, 2, async (address) => {
+  const v2Positions = await mapWithConcurrency(v2MarketAddresses, 2, async (address) => {
+    try {
+      const [details, userPositions] = await Promise.all([
+        readV2Market(address),
+        getV2UserPositions(address, walletAddress)
+      ]);
+      if (!userPositions.length) return null;
+      const yesStake = userPositions.filter(position => position.choice === 1)
+        .reduce((sum, position) => sum + Number(position.amount), 0);
+      const noStake = userPositions.filter(position => position.choice === 2)
+        .reduce((sum, position) => sum + Number(position.amount), 0);
+      const claimablePositions = userPositions.filter(position => position.claimable);
+      return {
+        id: address, version: 2, question: details.question, yesStake, noStake,
+        totalStake: yesStake + noStake, status: details.status,
+        hasClaimed: userPositions.every(position => position.claimed),
+        claimable: claimablePositions.length > 0,
+        claimablePositionIds: claimablePositions.map(position => position.id),
+        positionCount: userPositions.length
+      };
+    } catch (error) {
+      console.warn("Could not load V2 positions for market", address, error);
+      return null;
+    }
+  });
+
+  const createdMarkets = await mapWithConcurrency([...createdAddresses, ...v2CreatedAddresses], 2, async (address) => {
     try {
       return await readMarket(address);
     } catch (error) {
@@ -268,7 +296,7 @@ export const getUserDashboard = async (walletAddress) => {
       return null;
     }
   });
-  const activePositions = positions.filter(Boolean);
+  const activePositions = [...positions.filter(Boolean), ...v2Positions.filter(Boolean)];
   const activeCreatedMarkets = createdMarkets.filter(Boolean);
 
   // Historical logs are intentionally read in bounded block windows and
@@ -314,7 +342,7 @@ export const getUserDashboard = async (walletAddress) => {
     createdMarkets: activeCreatedMarkets,
     activity,
     totalStaked: activePositions.reduce((sum, item) => sum + item.totalStake, 0),
-    claimableCount: activePositions.filter(item => item.claimable).length,
+    claimableCount: activePositions.reduce((count, item) => count + (item.version === 2 ? (item.claimablePositionIds || []).length : Number(item.claimable)), 0),
   };
 };
 
