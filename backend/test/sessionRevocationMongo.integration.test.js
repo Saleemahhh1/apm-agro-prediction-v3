@@ -69,7 +69,7 @@ test("MongoDB logout racing with password-change revokes the old session exactly
     UserModel.findOneAndUpdate(
       { _id: user._id, sessionVersion: 2 },
       { $set: { passwordHash: "new-integration-test-hash" }, $inc: { sessionVersion: 1 } },
-      { new: true }
+      { returnDocument: "after" }
     )
   ]);
 
