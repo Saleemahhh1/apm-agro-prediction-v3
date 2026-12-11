@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { allMarkets, getUserDashboard } from "../utils/contractHelpers";
 import { authApi } from "../utils/authApi";
 import MarketCard from "../components/MarketCard";
@@ -20,6 +21,7 @@ function StatCard({ label, value, hint, accent = "green" }) {
 }
 
 export default function Home({ account, navigationOpen = false, navigationSearch = "", onCloseNavigation, onLogout }) {
+  const navigate = useNavigate();
   const [markets, setMarkets] = useState([]);
   const [dashboard, setDashboard] = useState({ positions: [], createdMarkets: [], activity: [], totalStaked: 0, claimableCount: 0 });
   const [profile, setProfile] = useState(null);
@@ -67,8 +69,8 @@ export default function Home({ account, navigationOpen = false, navigationSearch
     <main className="mx-auto w-full max-w-7xl px-4 py-6 text-white sm:px-6 sm:py-8">
       <section className="mb-6 rounded-2xl border border-white/10 bg-white/[0.025] p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-white/45">MARKET STATUS</p><p className="mt-1 text-xs text-white/40">Quickly filter prediction markets by their current status.</p></div>
-          <div className="flex flex-wrap gap-2">{["All", "Open", "Closed", "Resolved"].map(value => <button key={value} onClick={() => setFilter(value)} aria-pressed={filter === value} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition duration-200 ${filter === value ? "border border-apmGold/50 bg-apmGold/10 text-apmGold shadow-[0_0_18px_rgba(255,215,0,.08)]" : "border border-white/10 bg-darkBg/60 text-white/65 hover:border-apmGreen/40 hover:text-apmGreen"}`}>{value}</button>)}</div>
+          <div><p className="text-[10px] font-bold uppercase tracking-[.18em] text-white/45">MARKET STATUS</p><p className="mt-1 text-xs text-white/40">Open a dedicated dashboard for each market lifecycle status.</p></div>
+          <div className="flex flex-wrap gap-2">{["All", "Open", "Closed", "Resolved"].map(value => <button key={value} onClick={() => value === "All" ? setFilter("All") : navigate(`/markets/${value.toLowerCase()}`)} aria-pressed={value === "All" && filter === "All"} className={`rounded-xl px-4 py-2.5 text-xs font-bold transition duration-200 ${value === "All" && filter === "All" ? "border border-apmGold/50 bg-apmGold/10 text-apmGold shadow-[0_0_18px_rgba(255,215,0,.08)]" : "border border-white/10 bg-darkBg/60 text-white/65 hover:border-apmGreen/40 hover:text-apmGreen"}`}>{value}</button>)}</div>
         </div>
       </section>
 
