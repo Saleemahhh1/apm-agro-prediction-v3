@@ -10,7 +10,6 @@ import { normalizeMarketStatus } from "./marketStatus";
 
 const addresses = {
   factory: import.meta.env.VITE_MARKET_FACTORY_ADDRESS || import.meta.env.VITE_MARKET_FACTORY,
-  factoryV2: import.meta.env.VITE_MARKET_FACTORY_V2_ADDRESS,
   token: import.meta.env.VITE_APM_TOKEN_ADDRESS || import.meta.env.VITE_APM_TOKEN,
   predictionMarket: import.meta.env.VITE_PREDICTION_MARKET_ADDRESS || import.meta.env.VITE_PREDICTION_MARKET,
   liquidityLocker: import.meta.env.VITE_LIQUIDITY_LOCKER_ADDRESS || import.meta.env.VITE_LIQUIDITY_LOCKER,
@@ -344,8 +343,9 @@ export const resolveMarket = async (marketId, outcome) => {
 };
 
 export const createMarket = async ({ question, deadline }) => {
-  // New markets must use V2 fixed-fee rules. Never silently fall back to the legacy V1 factory.
-  requireAddress(addresses.factoryV2, "V2 Market Factory");
+  // Fail closed until the V2 factory and per-position claim flow are fully integrated.
+  // This prevents accidentally creating a new V1 market with legacy percentage-fee rules.
+  throw new Error("New market creation is temporarily paused while the V2 fixed-fee integration is completed. Existing V1 markets remain available.");
   if (!question || !question.trim()) {
     throw new Error("Enter a market question before creating the market.");
   }
