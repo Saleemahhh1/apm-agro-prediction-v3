@@ -135,7 +135,7 @@ export const allMarkets = async () => {
     factory.getAllMarkets(),
     addresses.factoryV2 ? getV2Markets() : Promise.resolve([])
   ]);
-  const legacyMarkets = await Promise.all(legacyAddresses.map(readV1Market));
+  const legacyMarkets = await mapWithConcurrency(legacyAddresses, 3, readV1Market);
   return [...legacyMarkets.map(market => ({ ...market, version: 1 })), ...v2Markets];
 };
 
