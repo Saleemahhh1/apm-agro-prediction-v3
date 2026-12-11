@@ -109,6 +109,7 @@ export async function createV2Market({ question, deadline }) {
 }
 
 export async function stakeOnV2Market(marketAddress, outcome, amount) {
+  if (outcome !== "YES" && outcome !== "NO") throw new Error("Select a valid YES or NO outcome.");
   const signer = await getWalletSigner();
   const market = new Contract(marketAddress, PredictionMarketV2ABI, signer);
   const tokenAddress = await market.token();
@@ -185,6 +186,7 @@ export async function claimV2Position(marketAddress, positionId, expectedWallet)
 }
 
 export async function resolveV2Market(marketAddress, outcome) {
+  if (outcome !== "YES" && outcome !== "NO") throw new Error("Select a valid YES or NO resolution outcome.");
   const signer = await getWalletSigner();
   const factory = new Contract(requireAddress(factoryAddress, "V2 Market Factory"), MarketFactoryV2ABI, signer);
   const market = new Contract(marketAddress, PredictionMarketV2ABI, getReadProvider());
