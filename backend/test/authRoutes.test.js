@@ -141,12 +141,10 @@ test("password-change confirmation atomically consumes OTP and revokes sessions"
     body: JSON.stringify({ code: "123456", newPassword: "a-new-strong-password-123" })
   });
   assert.equal(response.status, 200);
-  assert.deepEqual(updateCall.filter, {
-    _id: userId,
-    passwordChangeOtpHash: otpUser.passwordChangeOtpHash,
-    passwordChangeOtpExpiresAt: { $gt: updateCall.filter.passwordChangeOtpExpiresAt.$gt },
-    passwordChangeOtpAttempts: { $lt: 5 }
-  });
+  assert.equal(updateCall.filter._id, userId);
+  assert.equal(updateCall.filter.passwordChangeOtpHash, otpUser.passwordChangeOtpHash);
+  assert.equal(updateCall.filter.passwordChangeOtpExpiresAt.$gt instanceof Date, true);
+  assert.deepEqual(updateCall.filter.passwordChangeOtpAttempts, { $lt: 5 });
   assert.deepEqual(updateCall.update.$inc, { sessionVersion: 1 });
   assert.equal(updateCall.update.$set.passwordHash.length > 0, true);
   assert.deepEqual(updateCall.update.$unset, {
