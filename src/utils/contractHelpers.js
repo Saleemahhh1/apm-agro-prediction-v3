@@ -86,7 +86,7 @@ async function readMarket(marketAddress) {
   const tokenAddress = await market.token();
   const token = new Contract(tokenAddress, APMTokenABI, getReadProvider());
   const decimals = Number(await token.decimals());
-  const [question, statusText, yesPoolRaw, noPoolRaw, totalPoolRaw, deadline, creator] =
+  const [question, statusText, yesPoolRaw, noPoolRaw, totalPoolRaw, deadline, creator, refundMode, winningChoice] =
     await Promise.all([
       market.question(),
       market.getMarketStatus(),
@@ -95,6 +95,8 @@ async function readMarket(marketAddress) {
       market.getTotalPool(),
       market.deadline(),
       market.owner(),
+      market.refundMode(),
+      market.winningChoice(),
     ]);
 
   const yesPool = Number(formatUnits(yesPoolRaw, decimals));
@@ -115,6 +117,8 @@ async function readMarket(marketAddress) {
     deadline: Number(deadline),
     yesPool,
     noPool,
+    refundMode,
+    winningChoice: Number(winningChoice),
   };
 }
 
