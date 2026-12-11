@@ -212,6 +212,7 @@ export async function resolveV2Market(marketAddress, outcome) {
   if (String(await market.factory()).toLowerCase() !== String(await factory.getAddress()).toLowerCase()) {
     throw new Error("Market is not registered to the configured V2 factory.");
   }
+  await assertActiveWallet(await signer.getAddress());
   const choice = outcome === "YES" ? 1 : 2;
   const tx = await factory.resolveMarket(marketAddress, choice);
   const receipt = await tx.wait();
