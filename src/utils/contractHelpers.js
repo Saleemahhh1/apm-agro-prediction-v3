@@ -348,8 +348,7 @@ export const getUserDashboard = async (walletAddress) => {
 
 export const getFactoryOwner = async (marketId) => {
   if (marketId && await isV2Market(marketId)) {
-    const factoryV2 = new Contract(addresses.factoryV2, (await import("../contract/MarketFactoryV2.json")).default, getReadProvider());
-    return factoryV2.owner();
+    return getV2Factory(true).owner();
   }
   const factory = getReadFactoryContract();
   return factory.owner();
