@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { stakeOnMarket } from "../utils/contractHelpers";
 
-export default function StakeModal({ open, onClose, marketId, outcome, onStake }) {
+export default function StakeModal({ open, onClose, marketId, outcome, onStake, marketVersion = 1 }) {
   const [amount, setAmount] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -32,11 +32,14 @@ export default function StakeModal({ open, onClose, marketId, outcome, onStake }
           Stake on <span className="text-apmGold">{outcome}</span>
         </h2>
 
+        {marketVersion === 2 && <p className="mb-3 text-xs text-apmGold">V2 minimum: 100 APM per position.</p>}
         {/* Amount Input */}
         <input
           type="number"
           className="w-full px-4 py-2 rounded bg-black/30 border border-white/10 text-white mb-4"
-          placeholder="Amount (APM)"
+          min={marketVersion === 2 ? "100" : "0.000000000000000001"}
+          step="any"
+          placeholder={marketVersion === 2 ? "Amount (minimum 100 APM)" : "Amount (APM)"}
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
         />
