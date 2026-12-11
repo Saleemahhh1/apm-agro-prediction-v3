@@ -436,11 +436,22 @@ router.delete("/account", requireAuth, async (req, res, next) => {
 
 router.delete("/wallet-link", requireAuth, async (req, res, next) => {
   try {
-    req.user.walletAddress = undefined;
-    req.user.walletLinkNonceHash = undefined;
-    req.user.walletLinkNonceExpiresAt = undefined;
-    await req.user.save();
-    return res.json({ message: "Wallet unlinked from this APM account.", user: publicUser(req.user) });
+    const password = String(req.body?.password || "");
+    if (!password || Buffer.byteLength(password, "utf8") > 72) {
+      return res.status(400).json({ message: "Enter your current APM account password to unlink this wallet." });
+    }
+    const user = await User.findById(req.user.id).select("+passwordHash");
+    if (!user) return res.status(401).json({ message: "Your account is no longer available. Please sign in again." });
+    if (!(await bcrypt.compare(password, user.passwordHash))) {
+      return res.status(401).json({ message: "The current APM account password is incorrect. The wallet remains linked." });
+    }
+    user.walletAddress = undefined;
+    user.walletLinkNonceHash = undefined;
+    user.walletLinkNonceExpiresAt = undefined;
+    user.walletLoginNonceHash = undefined;
+    user.walletLoginNonceExpiresAt = undefined;
+    await user.save();
+    return res.json({ message: "Wallet unlinked from this APM account.", user: publicUser(user) });
   } catch (error) { next(error); }
 });
 
