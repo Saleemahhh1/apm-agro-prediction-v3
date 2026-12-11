@@ -6,6 +6,7 @@ import {
   getFactoryOwner,
   claimWinnings,
 } from "../utils/contractHelpers";
+import { getV2UserPositions, claimV2Position } from "../utils/v2MarketHelpers";
 import StakeModal from "../components/StakeModal";
 import ResolvePanel from "../components/ResolvePanel";
 
@@ -19,6 +20,8 @@ export default function MarketDetails({ account: connectedAccount }) {
   const [selectedOutcome, setSelectedOutcome] = useState(null);
   const [refresh, setRefresh] = useState(0);
   const [claiming, setClaiming] = useState(false);
+  const [v2Positions, setV2Positions] = useState([]);
+  const [claimingPosition, setClaimingPosition] = useState("");
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
@@ -32,11 +35,16 @@ export default function MarketDetails({ account: connectedAccount }) {
       setMarket(details);
       setStatus(currentStatus);
       setCreator(factoryOwner);
+      if (details.version === 2 && connectedAccount) {
+        setV2Positions(await getV2UserPositions(id, connectedAccount));
+      } else {
+        setV2Positions([]);
+      }
     } catch (err) {
       console.error("Failed to load market:", err);
       setError(err?.shortMessage || err?.message || "Unable to load this market. Check your wallet network and contract configuration.");
     }
-  }, [id]);
+  }, [id, connectedAccount]);
 
   useEffect(() => { load(); }, [load, refresh]);
 
@@ -52,6 +60,21 @@ export default function MarketDetails({ account: connectedAccount }) {
       alert(err?.shortMessage || err?.message || "Claim failed. Check that you have a winning position and have not claimed already.");
     } finally {
       setClaiming(false);
+    }
+  };
+
+  const handleV2Claim = async (positionId) => {
+    if (!connectedAccount) return;
+    setClaimingPosition(String(positionId));
+    try {
+      await claimV2Position(id, positionId, connectedAccount);
+      alert("Position claim transaction confirmed.");
+      refreshMarket();
+    } catch (err) {
+      console.error(err);
+      alert(err?.shortMessage || err?.message || "Position claim failed.");
+    } finally {
+      setClaimingPosition("");
     }
   };
 
@@ -120,17 +143,44 @@ export default function MarketDetails({ account: connectedAccount }) {
       </div>
 
       {isAuthorizedResolver && <ResolvePanel marketId={id} status={status} onResolved={refreshMarket} />}
-      {status === "Resolved" && account && (
+      {status === "Resolved" && account && market.version !== 2 && (
         <div className="mt-6 rounded-xl border border-apmGold/30 bg-apmGold/5 p-5">
           <h3 className="font-semibold mb-2">{market.refundMode ? "Refund available" : "Winning position?"}</h3>
           <p className="text-sm text-white/60 mb-3">
             {market.refundMode
-              ? "This market entered refund mode. Eligible positions can recover their original stake."
-              : "If your wallet owns an eligible winning position that has not already been claimed, you can claim it from the market contract."}
+              ? "This legacy V1 market entered refund mode. Its original contract claim rules remain unchanged."
+              : "Legacy V1 claim rules apply to this market."}
           </p>
           <button onClick={handleClaim} disabled={claiming} className="px-5 py-2 bg-apmGold text-darkBg rounded font-semibold disabled:opacity-50">
             {claiming ? "Processing..." : market.refundMode ? "Claim refund" : "Claim winnings"}
           </button>
+        </div>
+      )}
+
+      {market.version === 2 && account && (
+        <div className="mt-6 rounded-xl border border-apmGold/30 bg-apmGold/5 p-5">
+          <h3 className="font-semibold mb-2">My V2 positions</h3>
+          <p className="mb-3 text-xs text-white/55">
+            Each winning position claim pays a fixed 10 APM fee. Refund claims are free. Each position is verified against its original wallet owner.
+          </p>
+          {v2Positions.length === 0 ? <p className="text-sm text-white/50">No positions found for this connected wallet.</p> : (
+            <div className="space-y-3">
+              {v2Positions.map(position => (
+                <div key={position.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 p-3">
+                  <div>
+                    <p className="text-sm font-semibold">Position #{position.id} · {position.choice === 1 ? "YES" : "NO"}</p>
+                    <p className="text-xs text-white/55">{Number(position.amount).toLocaleString()} APM · {position.claimed ? "Claimed" : position.claimable ? "Claim available" : "Not claimable"}</p>
+                    {position.claimable && <p className="mt-1 text-xs text-apmGold">{position.refundMode ? "No claim fee" : "10 APM fixed claim fee"}</p>}
+                  </div>
+                  {position.claimable && (
+                    <button onClick={() => handleV2Claim(position.id)} disabled={Boolean(claimingPosition)} className="rounded bg-apmGold px-4 py-2 text-sm font-semibold text-darkBg disabled:opacity-50">
+                      {claimingPosition === position.id ? "Claiming..." : position.refundMode ? "Claim refund" : "Claim position"}
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
