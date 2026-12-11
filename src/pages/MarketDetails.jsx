@@ -94,7 +94,7 @@ export default function MarketDetails({ account: connectedAccount }) {
   if (!market) return <div className="text-center text-white p-10">{backButton}<p className="mt-4">Loading market...</p></div>;
 
   const account = connectedAccount || "";
-  const isOpen = status === "Open";
+  const isOpen = status === "Open" && !market.tradingPaused;
   const accountKey = account.toLowerCase();
   const isAuthorizedResolver = Boolean(accountKey && (
     (market.creator && accountKey === market.creator.toLowerCase()) ||
@@ -134,6 +134,7 @@ export default function MarketDetails({ account: connectedAccount }) {
 
       <div className="rounded-xl bg-darkBg/50 border border-white/10 p-4 mb-6">
         <p className="text-white/70">Total pool: <strong className="text-white">{market.totalLiquidity.toLocaleString()} APM</strong></p>
+        {market.version === 2 && market.tradingPaused && <p className="mt-2 text-sm font-semibold text-yellow-300">Trading is temporarily paused for this market.</p>}
         {market.version === 2 && (
           <div className="mt-3 grid grid-cols-2 gap-3 text-xs text-white/60 sm:grid-cols-4">
             <p>Unique participants: <strong className="text-white">{market.participantCount}</strong></p>
