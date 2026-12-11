@@ -104,7 +104,12 @@ app.use("/api/auth/wallet-link/verify", authActionLimiter(15 * 60 * 1000, 5));
 app.use("/api/auth", rateLimit({ windowMs: 15 * 60 * 1000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false }), authRoutes);
 
 app.use((err, _req, res, _next) => {
-  console.error(err);
+  // Do not log raw error objects: database/provider errors may contain email addresses,
+  // connection strings, request data, or upstream response details.
+  console.error("API request failed:", {
+    name: typeof err?.name === "string" ? err.name : "Error",
+    code: typeof err?.code === "string" || typeof err?.code === "number" ? err.code : null
+  });
   if (err?.code === 11000) return res.status(409).json({ message: "An account with this email already exists." });
   res.status(500).json({ message: err.message === "Unable to send email at this time" ? err.message : "An unexpected server error occurred." });
 });
