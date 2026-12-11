@@ -168,3 +168,26 @@ Status: **OPEN — V2 keeper integration is not production-ready**. Before activ
 - V2 market creation frontend path fails closed when V2 factory configuration is absent and does not silently fall back to V1 creation.
 
 These strengths do not replace full economic, lifecycle, fuzz/invariant, deployment, and independent security testing.
+
+## Repository and deployment guardrail re-check — 2026-12-11
+
+### G-001 — Main branch is not technically protected
+Evidence: GitHub branch API reads for the app repository returned `protected: false` and `protection.enabled: false` for both `main` and the active feature branch. The Solidity repository's active Phase 5 branch also reports `protected: false`. The app `main` ref remains at `a98a801e1889891f0b13e862308691e05d6f11d8`; the feature ref is at `cad062a358e11becde13037225de7b732ba29cac`.
+
+Impact: treating `main` as protected by convention is not equivalent to GitHub enforcing pull-request reviews/status checks. An accidental direct push or force push is not prevented by current branch protection settings.
+
+Status: **HIGH-PRIORITY REPOSITORY SAFETY GAP — OPEN**. No repository settings were changed in this pass. Before considering the baseline protected, enable a ruleset/branch protection for `main` that blocks force pushes and deletion, requires pull requests and passing checks, and restricts bypass. Apply equivalent safeguards to the Solidity repository's production baseline. Verify the resulting API state afterward.
+
+### G-002 — Latest feature commit has a Vercel rate-limit status
+Evidence: GitHub commit status for app feature commit `cad062a358e11becde13037225de7b732ba29cac` reports Vercel context `failure` with description `Deployment rate limited — retry in 24 hours.`
+
+Impact: this is a deployment/check failure caused by the Vercel build/deployment rate limit, not evidence of a failed application build and not evidence that production was deployed. The separate GitHub Actions application CI and Solidity CI results must be checked independently. Do not repeatedly trigger Vercel deployments while the limit is active.
+
+Status: **OPEN — DEPLOYMENT PIPELINE LIMITATION**. No production deployment was initiated by this audit. Resume preview deployment only after the rate-limit window and confirm the target environment is Preview, not Production.
+
+### Contract policy items remain intentionally unchanged
+- C-001 fee granularity (10 APM per winning position) remains a product/tokenomics decision; no contract change made.
+- C-002 creator resolution authority remains a product governance decision; both V1 and V2 contain creator-or-factory-owner authorization. No contract change made.
+- C-003 V2 artifact provenance remains a deployment blocker until a reviewed artifact is rebuilt from the exact approved Solidity commit.
+- C-004 V2 Keeper runtime pins remain open; V1 pins must not be reused for V2.
+
