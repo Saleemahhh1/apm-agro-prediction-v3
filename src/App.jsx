@@ -192,7 +192,7 @@ export default function App() {
       <Header isBNBPrimary={isBNBPrimary} authed={authed} account={account} onConnectWallet={handleConnectWallet} onGetStarted={() => { setAuthNotice(""); setAuthView("welcome"); setShowModal(true); }} onLogout={handleLogout} onOpenNavigation={(term = "") => { setNavigationSearch(typeof term === "string" ? term : ""); setNavigationOpen(true); }} />
       <Routes>
         <Route path="/" element={authed ? <Home account={account} navigationOpen={navigationOpen} navigationSearch={navigationSearch} onCloseNavigation={() => setNavigationOpen(false)} onLogout={handleLogout} /> : <Landing onGetStarted={() => { setAuthNotice(""); setAuthView("welcome"); setShowModal(true); }} />} />
-        <Route path="/market/:id" element={<MarketDetails />} />
+        <Route path="/market/:id" element={<MarketDetails account={account} />} />
         <Route path="/reset-password" element={<PasswordReset />} />
         <Route path="*" element={<Landing onGetStarted={() => setShowModal(true)} />} />
       </Routes>
