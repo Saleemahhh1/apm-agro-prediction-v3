@@ -377,6 +377,7 @@ export const getFactoryOwner = async (marketId) => {
 };
 
 export const stakeOnMarket = async (marketId, outcome, amount) => {
+  if (outcome !== "YES" && outcome !== "NO") throw new Error("Select a valid YES or NO outcome.");
   if (await isV2Market(marketId)) return stakeOnV2Market(marketId, outcome, amount);
   const market = await getWritableMarketContract(marketId);
   const tokenAddress = await market.token();
@@ -401,6 +402,7 @@ export const stakeOnMarket = async (marketId, outcome, amount) => {
 };
 
 export const resolveMarket = async (marketId, outcome) => {
+  if (outcome !== "YES" && outcome !== "NO") throw new Error("Select a valid YES or NO resolution outcome.");
   if (await isV2Market(marketId)) return resolveV2Market(marketId, outcome);
   const factory = await getFactoryContract();
   const market = await getWritableMarketContract(marketId);
