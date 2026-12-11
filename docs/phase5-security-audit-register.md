@@ -110,3 +110,61 @@ Status: **PARTIALLY VERIFIED — broader compatibility audit required.**
 | 2026-12-11 | Frontend React Router + ws repair | CI run 48887093921 and 48887406313 successful; 9 utility tests passed; audit reduced from 15 to 11 |
 | 2026-12-11 | Reown 1.8.24 + Vite 8.4.2 / plugin-react 6.3.1 | CI run 48888584154 successful; frontend build + 9 utility tests + backend/Mongo integration passed; audit now 9 High, all cascading from vendor-pinned Zod 3.22.4 |
 | 2026-12-11 | Compared `main` and feature branch refs | Distinct SHAs; no merge or production deployment |
+
+
+## High-impact Solidity and market-economics audit — 2026-12-11
+
+Scope inspected:
+- Solidity feature branch `feature/phase5-market-positions-claims`, head `dabec84c2716905b139975b088eb5fe2c5e4d010`.
+- `MarketFactory.sol`, `PredictionMarket.sol`, `MarketFactoryV2.sol`, `PredictionMarketV2.sol`.
+- Keeper authorization and trading-pause tests; V2 position/claim tests.
+- Frontend V2 ABI provenance, V2 market helpers, V1/V2 routing, and backend reviewed-artifact pin metadata.
+- This is a targeted source review, not a formal independent smart-contract security audit.
+
+### C-001 — V2 fixed claim fee is charged per winning position, not per user/market
+
+Evidence: `PredictionMarketV2.sol` declares `CLAIM_FEE = 10 ether`; every successful `claimPosition(positionId)` subtracts and transfers that fee. The frontend creates a distinct on-chain position for each successful stake transaction, and the contract tests explicitly assert one 10 APM fee per winning position.
+
+Impact: a participant who splits one intended position into multiple transactions pays 10 APM repeatedly, while a participant who stakes the same total in one transaction pays once. This can create an unintended economic penalty for transaction splitting and differs from a flat 10 APM per winning user/market interpretation.
+
+Status: **PRODUCT/TOKENOMICS DECISION REQUIRED BEFORE PRODUCTION**. No code changed. Confirm whether the intended rule is 10 APM per winning position, per user per market, or per market claim. Preserve the current contract until the owner explicitly confirms the intended fee granularity; any change needs new accounting tests and a reviewed new contract version.
+
+### C-002 — V2 market creator can resolve their own market
+
+Evidence: `MarketFactoryV2.resolveMarket` authorizes either `marketOwner` or the factory owner. `MarketFactoryV2.createMarket` passes `msg.sender` as `marketOwner`, so the creator receives resolution authority. V1 `MarketFactory.resolveMarket` has the same creator-or-factory-owner authorization pattern.
+
+Impact: if the product policy is that only a trusted APM administrator/owner may decide the outcome, creator resolution authority is broader than that policy. A market creator could resolve their own market after the deadline. This is not an exploit if creator-as-market-owner resolution is explicitly intended, but the policy must be unambiguous before real-money markets.
+
+Status: **HIGH-PRIORITY AUTHORIZATION POLICY CHECK**. No code changed. Confirm whether creator resolution is permitted. If not, future reviewed contract version should restrict resolution to the designated trusted resolver/admin and test unauthorized creator attempts.
+
+### C-003 — V2 reviewed ABI/artifact provenance is behind current Solidity branch
+
+Evidence:
+- Frontend `src/contract/V2_ABI_PROVENANCE.md` identifies source commit `2aa7e17aae48c35fb133a55e0253e89b46ea5e8c`.
+- Current Solidity feature branch head is `dabec84c2716905b139975b088eb5fe2c5e4d010`, 11 commits ahead of that provenance commit.
+- The intervening diff includes changes to `contract/MarketFactoryV2.sol` and `Scripts/deploy_market_factory_v2.js`, including additional deployed-market identity validation.
+- The frontend ABI may remain interface-compatible, but the documented reviewed build is not evidence for the latest source bytecode.
+
+Impact: do not use the old reviewed artifact as proof of the exact current V2 source/deployment bytecode. A stale artifact pin can create false confidence during deployment verification.
+
+Status: **DEPLOYMENT BLOCKER UNTIL REBUILT/REVIEWED**. Before any V2 deployment or bytecode attestation, build a fresh reviewed artifact from the exact approved Solidity commit, verify source/build hashes, regenerate ABI provenance and any runtime pins, and rerun contract plus frontend ABI tests. No deployment performed.
+
+### C-004 — Keeper runtime bytecode pins currently cover V1 contract names only
+
+Evidence: application `backend/src/config/reviewedHardhatArtifactPins.js` pins `MarketFactory` and `PredictionMarket` from the V1 keeper-safety artifact. The V2 Solidity contracts are separately named `MarketFactoryV2` and `PredictionMarketV2`. The V2 frontend uses a separate V2 factory and market ABI.
+
+Impact: existing keeper bytecode verification cannot be assumed to validate V2 factory/market deployments. Activating the keeper against V2 without dedicated reviewed V2 pins and tests should fail closed; never weaken bytecode checks or reuse V1 hashes.
+
+Status: **OPEN — V2 keeper integration is not production-ready**. Before activation, generate V2 reviewed artifact pins from the exact approved V2 source commit and add tests proving correct V2 verification and rejection of V1/V2 mismatches. Keeper remains dormant; no signer or worker was enabled.
+
+### Verified strengths from this source pass
+
+- Factory restricts keeper authorization to known markets and market-scoped addresses.
+- Keeper may request pause only; factory owner alone may resume.
+- Keeper authorization tests cover cross-market isolation, revocation, no resolution/treasury/fee administration authority, and inability to resume.
+- V2 factory checks deployer linkage, deployed code, registration uniqueness, and market identity fields before registration.
+- V2 position claims are owner-bound and one-time; claim state is set before token transfers under `nonReentrant`.
+- V2 refund mode returns principal without the fixed claim fee.
+- V2 market creation frontend path fails closed when V2 factory configuration is absent and does not silently fall back to V1 creation.
+
+These strengths do not replace full economic, lifecycle, fuzz/invariant, deployment, and independent security testing.
