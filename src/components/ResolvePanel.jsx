@@ -14,15 +14,15 @@ export default function ResolvePanel({ marketId, status, deadline, onResolved })
     return () => clearInterval(timer);
   }, [validDeadline, deadlinePassed]);
 
-  if (status === "Open" && !deadlinePassed) {
+  if (!deadlinePassed) {
     return (
       <div className="p-4 bg-darkBg/40 border border-white/10 rounded-xl mt-8">
-        <p className="text-white/60">Resolution is unavailable until the market deadline has passed.</p>
+        <p className="text-white/60">{validDeadline ? "Resolution is unavailable until the market deadline has passed." : "Resolution is disabled because the market deadline could not be verified."}</p>
       </div>
     );
   }
 
-  if (!validDeadline || (status !== "Open" && status !== "Closed"))
+  if (status !== "Open" && status !== "Closed")
     return (
       <div className="p-4 bg-darkBg/40 border border-white/10 rounded-xl mt-8">
         <p className="text-white/60">{!validDeadline ? "Resolution is disabled because the market deadline could not be verified." : "Market is already resolved or closed."}</p>
