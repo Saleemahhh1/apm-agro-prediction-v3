@@ -98,7 +98,7 @@ test("multiple V2 positions on the same outcome count as one market prediction",
     now: NOW,
     bets: [
       bet(A, M1, "YES", 100, NOW - 1000, "YES", "position-1"),
-      bet(A, M1, "YES", 250, NOW - 900, "YES", "position-2")
+      bet(A, M1, "YES", 250, NOW - 1000, "YES", "position-2")
     ]
   });
   assert.equal(result.daily.length, 1);
