@@ -310,3 +310,98 @@ test("failed verification-email delivery revokes only the issued token and keeps
   });
   assert.equal("emailVerificationLastSentAt" in rollback.update.$unset, false);
 });
+
+
+test("wallet recovery route consumes a valid signed challenge and revokes prior sessions", async t => {
+  const { Wallet } = await import("ethers");
+  const userId = "0123456789abcdef01234567";
+  const wallet = Wallet.createRandom();
+  const secret = "test-secret-with-at-least-32-characters-long";
+  setEnv(t, { COOKIE_NAME: "apm_session", JWT_SECRET: secret, NODE_ENV: "test" });
+  const user = {
+    _id: userId, id: userId, walletAddress: wallet.address.toLowerCase(),
+    walletLoginNonceHash: null, walletLoginNonceExpiresAt: null,
+    emailVerifiedAt: new Date(), sessionVersion: 2, fullName: "APM Test",
+    email: "farmer@example.com", currencyCode: "NGN", currencySymbol: "₦"
+  };
+  let findOneCalls = 0;
+  let challengeIssuance;
+  let recoveryUpdate;
+  t.mock.method(User, "findOne", (...args) => {
+    findOneCalls += 1;
+    if (findOneCalls === 1) return Promise.resolve(user);
+    return { select: async () => user };
+  });
+  t.mock.method(User, "findOneAndUpdate", async (filter, update, options) => {
+    if (!challengeIssuance) {
+      challengeIssuance = { filter, update, options };
+      return { _id: userId };
+    }
+    recoveryUpdate = { filter, update, options };
+    return { ...user, sessionVersion: 3 };
+  });
+  const base = await withServer(t);
+  const challengeResponse = await fetch(`${base}/api/auth/wallet-login/challenge`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ address: wallet.address })
+  });
+  assert.equal(challengeResponse.status, 200);
+  const challenge = await challengeResponse.json();
+  const nonce = challenge.message.match(/^Nonce: ([a-f0-9]{64})$/m)?.[1];
+  assert.ok(nonce);
+  user.walletLoginNonceHash = createHash("sha256").update(nonce).digest("hex");
+  user.walletLoginNonceExpiresAt = new Date(Date.now() + 5 * 60_000);
+  const signature = await wallet.signMessage(challenge.message);
+  const response = await fetch(`${base}/api/auth/wallet-login/verify`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ address: wallet.address, message: challenge.message, signature })
+  });
+  assert.equal(response.status, 200);
+  assert.deepEqual(recoveryUpdate.update.$inc, { sessionVersion: 1 });
+  assert.equal(recoveryUpdate.filter.walletLoginNonceHash, user.walletLoginNonceHash);
+  assert.deepEqual(recoveryUpdate.update.$unset, {
+    walletLoginNonceHash: "",
+    walletLoginNonceExpiresAt: ""
+  });
+  assert.match(response.headers.get("set-cookie") || "", /apm_session=/);
+});
+
+test("wallet recovery route rejects a challenge that another request already consumed", async t => {
+  const { Wallet } = await import("ethers");
+  const userId = "0123456789abcdef01234567";
+  const wallet = Wallet.createRandom();
+  const secret = "test-secret-with-at-least-32-characters-long";
+  setEnv(t, { COOKIE_NAME: "apm_session", JWT_SECRET: secret, NODE_ENV: "test" });
+  const nonce = "b".repeat(64);
+  const user = {
+    _id: userId, id: userId, walletAddress: wallet.address.toLowerCase(),
+    walletLoginNonceHash: createHash("sha256").update(nonce).digest("hex"),
+    walletLoginNonceExpiresAt: new Date(Date.now() + 5 * 60_000)
+  };
+  t.mock.method(User, "findOne", () => ({ select: async () => user }));
+  let consumeFilter;
+  t.mock.method(User, "findOneAndUpdate", async (filter, update, options) => {
+    consumeFilter = filter;
+    return null;
+  });
+  const message = [
+    "APM-Agro Wallet Ownership Verification",
+    "This signature signs you in to the APM-Agro account linked to this wallet.",
+    "It does not authorize transactions or token transfers.",
+    `Account: ${userId}`,
+    `Nonce: ${nonce}`,
+    `Issued At: ${new Date().toISOString()}`
+  ].join("\\n");
+  const signature = await wallet.signMessage(message);
+  const base = await withServer(t);
+  const response = await fetch(`${base}/api/auth/wallet-login/verify`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ address: wallet.address, message, signature })
+  });
+  assert.equal(response.status, 400);
+  assert.match((await response.json()).message, /already used/);
+  assert.equal(consumeFilter.walletLoginNonceHash, user.walletLoginNonceHash);
+});
