@@ -28,3 +28,14 @@ test("reviewed V2 market ABI exposes immutable position, paging and fixed-fee cl
   assert.equal(findFunction(marketAbi, "noParticipantCount").stateMutability, "view");
   assert.equal(findFunction(marketAbi, "claim"), undefined);
 });
+
+test("reviewed V2 factory ABI exposes the MarketCreated event used for receipt verification", () => {
+  const createdEvent = factoryAbi.find(item => item.type === "event" && item.name === "MarketCreated");
+  assert.ok(createdEvent, "V2 factory ABI must expose MarketCreated");
+  assert.deepEqual(createdEvent.inputs.map(input => [input.name, input.type, input.indexed]), [
+    ["marketAddress", "address", true],
+    ["question", "string", false],
+    ["creator", "address", true],
+    ["deadline", "uint256", false],
+  ]);
+});
