@@ -303,7 +303,7 @@ export const getUserDashboard = async (walletAddress) => {
 };
 
 export const getFactoryOwner = async () => {
-  const factory = await getFactoryContract();
+  const factory = getReadFactoryContract();
   return factory.owner();
 };
 
