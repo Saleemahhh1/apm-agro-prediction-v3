@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   getMarketById,
@@ -23,30 +23,58 @@ export default function MarketDetails({ account: connectedAccount }) {
   const [v2Positions, setV2Positions] = useState([]);
   const [claimingPosition, setClaimingPosition] = useState("");
   const [error, setError] = useState("");
+  const [marketLoading, setMarketLoading] = useState(true);
+  const [positionsLoading, setPositionsLoading] = useState(false);
+  const [positionsError, setPositionsError] = useState("");
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
+    setMarketLoading(true);
     setError("");
-    try {
-      const [details, currentStatus, factoryOwner] = await Promise.all([
-        getMarketById(id),
-        getMarketStatus(id),
-        getFactoryOwner(id),
-      ]);
-      setMarket(details);
-      setStatus(currentStatus);
-      setCreator(factoryOwner);
-      if (details.version === 2 && connectedAccount) {
-        setV2Positions(await getV2UserPositions(id, connectedAccount));
-      } else {
-        setV2Positions([]);
-      }
-    } catch (err) {
-      console.error("Failed to load market:", err);
-      setError(err?.shortMessage || err?.message || "Unable to load this market. Check your wallet network and contract configuration.");
-    }
-  }, [id, connectedAccount]);
+    setMarket(null);
+    setStatus("");
+    setCreator("");
+    setV2Positions([]);
+    setPositionsError("");
+    setPositionsLoading(false);
 
-  useEffect(() => { load(); }, [load, refresh]);
+    const loadMarket = async () => {
+      try {
+        const [details, currentStatus, factoryOwner] = await Promise.all([
+          getMarketById(id),
+          getMarketStatus(id),
+          getFactoryOwner(id),
+        ]);
+        if (!active) return;
+        setMarket(details);
+        setStatus(currentStatus);
+        setCreator(factoryOwner);
+        setMarketLoading(false);
+
+        if (details.version === 2 && connectedAccount) {
+          setPositionsLoading(true);
+          try {
+            const positions = await getV2UserPositions(id, connectedAccount);
+            if (active) setV2Positions(positions);
+          } catch (positionsErr) {
+            console.error("Failed to load V2 positions:", positionsErr);
+            if (active) setPositionsError(positionsErr?.shortMessage || positionsErr?.message || "Unable to load positions. Refresh and try again.");
+          } finally {
+            if (active) setPositionsLoading(false);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load market:", err);
+        if (active) {
+          setError(err?.shortMessage || err?.message || "Unable to load this market. Check your wallet network and contract configuration.");
+          setMarketLoading(false);
+        }
+      }
+    };
+
+    loadMarket();
+    return () => { active = false; };
+  }, [id, connectedAccount, refresh]);
 
   const refreshMarket = () => setRefresh((value) => value + 1);
   const handleClaim = async () => {
@@ -91,7 +119,8 @@ export default function MarketDetails({ account: connectedAccount }) {
   if (error && !market) {
     return <div className="max-w-3xl mx-auto p-8 text-red-200">{backButton}<p className="mt-4">{error}</p></div>;
   }
-  if (!market) return <div className="text-center text-white p-10">{backButton}<p className="mt-4">Loading market...</p></div>;
+  if (!market && marketLoading) return <div className="text-center text-white p-10">{backButton}<p className="mt-4">Loading market...</p></div>;
+  if (!market) return <div className="max-w-3xl mx-auto p-8 text-red-200">{backButton}<p className="mt-4">{error || "Market data is unavailable."}</p></div>;
 
   const account = connectedAccount || "";
   const isOpen = status === "Open" && !market.tradingPaused;
@@ -172,7 +201,10 @@ export default function MarketDetails({ account: connectedAccount }) {
           <p className="mb-3 text-xs text-white/55">
             Each winning position claim pays a fixed 10 APM fee. Refund claims are free. Each position is verified against its original wallet owner.
           </p>
-          {v2Positions.length === 0 ? <p className="text-sm text-white/50">No positions found for this connected wallet.</p> : (
+          {positionsLoading && <p className="text-sm text-white/50">Loading positions...</p>}
+          {positionsError && <p role="alert" className="mb-3 text-sm text-red-300">{positionsError}</p>}
+          {!positionsLoading && !positionsError && v2Positions.length === 0 ? <p className="text-sm text-white/50">No positions found for this connected wallet.</p> : null}
+          {v2Positions.length > 0 && (
             <div className="space-y-3">
               {v2Positions.map(position => (
                 <div key={position.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-white/10 p-3">
