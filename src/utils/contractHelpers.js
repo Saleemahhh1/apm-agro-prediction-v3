@@ -6,6 +6,7 @@ import APMTokenABI from "../contract/APMToken.json";
 import LiquidityLockerABI from "../contract/LiquidityLocker.json";
 import VestingManagerABI from "../contract/VestingManager.json";
 import { getActiveWalletProvider } from "./walletProvider";
+import { normalizeMarketStatus } from "./marketStatus";
 
 const addresses = {
   factory: import.meta.env.VITE_MARKET_FACTORY_ADDRESS || import.meta.env.VITE_MARKET_FACTORY,
@@ -78,12 +79,7 @@ async function getWritableMarketContract(marketAddress) {
   return new Contract(marketAddress, PredictionMarketABI, activeSigner);
 }
 
-function normalizeStatus(status) {
-  const value = String(status).toLowerCase();
-  if (value.includes("resolv")) return "Resolved";
-  if (value.includes("clos") || value.includes("expir")) return "Closed";
-  return "Open";
-}
+
 
 async function readMarket(marketAddress) {
   const market = await getMarketContract(marketAddress);
@@ -114,7 +110,7 @@ async function readMarket(marketAddress) {
     noPrice: total > 0 ? (noPool / total) * 100 : 50,
     totalLiquidity,
     liquidityPercentage: total > 0 ? 100 : 0,
-    status: normalizeStatus(statusText),
+    status: normalizeMarketStatus(statusText),
     creator,
     deadline: Number(deadline),
     yesPool,
@@ -137,7 +133,7 @@ export const getOutcomePrices = async (marketId) => {
 
 export const getMarketStatus = async (marketId) => {
   const market = await getMarketContract(marketId);
-  return normalizeStatus(await market.getMarketStatus());
+  return normalizeMarketStatus(await market.getMarketStatus());
 };
 
 export const getMarketCreator = async (marketId) => {
@@ -227,7 +223,7 @@ export const getUserDashboard = async (walletAddress) => {
       const noStake = Number(formatUnits(stakes.noStake ?? stakes[1], decimals));
       if (yesStake === 0 && noStake === 0) return null;
 
-      const status = normalizeStatus(statusText);
+      const status = normalizeMarketStatus(statusText);
       const isWinningStake = refundMode
         ? yesStake > 0 || noStake > 0
         : (winningChoice === yesValue && yesStake > 0) || (winningChoice === noValue && noStake > 0);
