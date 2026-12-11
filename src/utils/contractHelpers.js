@@ -7,9 +7,11 @@ import LiquidityLockerABI from "../contract/LiquidityLocker.json";
 import VestingManagerABI from "../contract/VestingManager.json";
 import { getActiveWalletProvider } from "./walletProvider";
 import { normalizeMarketStatus } from "./marketStatus";
+import { isV2Market, readV2Market, getV2Markets, createV2Market, stakeOnV2Market, resolveV2Market } from "./v2MarketHelpers";
 
 const addresses = {
   factory: import.meta.env.VITE_MARKET_FACTORY_ADDRESS || import.meta.env.VITE_MARKET_FACTORY,
+  factoryV2: import.meta.env.VITE_MARKET_FACTORY_V2_ADDRESS,
   token: import.meta.env.VITE_APM_TOKEN_ADDRESS || import.meta.env.VITE_APM_TOKEN,
   predictionMarket: import.meta.env.VITE_PREDICTION_MARKET_ADDRESS || import.meta.env.VITE_PREDICTION_MARKET,
   liquidityLocker: import.meta.env.VITE_LIQUIDITY_LOCKER_ADDRESS || import.meta.env.VITE_LIQUIDITY_LOCKER,
@@ -81,7 +83,7 @@ async function getWritableMarketContract(marketAddress) {
 
 
 
-async function readMarket(marketAddress) {
+async function readV1Market(marketAddress) {
   const market = await getMarketContract(marketAddress);
   const tokenAddress = await market.token();
   const token = new Contract(tokenAddress, APMTokenABI, getReadProvider());
@@ -122,10 +124,19 @@ async function readMarket(marketAddress) {
   };
 }
 
+async function readMarket(marketAddress) {
+  if (await isV2Market(marketAddress)) return readV2Market(marketAddress);
+  return readV1Market(marketAddress);
+}
+
 export const allMarkets = async () => {
   const factory = getReadFactoryContract();
-  const marketAddresses = await factory.getAllMarkets();
-  return Promise.all(marketAddresses.map(readMarket));
+  const [legacyAddresses, v2Markets] = await Promise.all([
+    factory.getAllMarkets(),
+    addresses.factoryV2 ? getV2Markets() : Promise.resolve([])
+  ]);
+  const legacyMarkets = await Promise.all(legacyAddresses.map(readV1Market));
+  return [...legacyMarkets.map(market => ({ ...market, version: 1 })), ...v2Markets];
 };
 
 export const getMarketById = readMarket;
@@ -136,6 +147,7 @@ export const getOutcomePrices = async (marketId) => {
 };
 
 export const getMarketStatus = async (marketId) => {
+  if (await isV2Market(marketId)) return (await readV2Market(marketId)).status;
   const market = await getMarketContract(marketId);
   return normalizeMarketStatus(await market.getMarketStatus());
 };
@@ -312,6 +324,7 @@ export const getFactoryOwner = async () => {
 };
 
 export const stakeOnMarket = async (marketId, outcome, amount) => {
+  if (await isV2Market(marketId)) return stakeOnV2Market(marketId, outcome, amount);
   const market = await getWritableMarketContract(marketId);
   const tokenAddress = await market.token();
   const { signer: activeSigner } = await getWalletContext();
@@ -335,6 +348,7 @@ export const stakeOnMarket = async (marketId, outcome, amount) => {
 };
 
 export const resolveMarket = async (marketId, outcome) => {
+  if (await isV2Market(marketId)) return resolveV2Market(marketId, outcome);
   const factory = await getFactoryContract();
   const market = await getWritableMarketContract(marketId);
   const choice = outcome === "YES" ? await market.YES() : await market.NO();
@@ -343,78 +357,17 @@ export const resolveMarket = async (marketId, outcome) => {
 };
 
 export const createMarket = async ({ question, deadline }) => {
-  // Fail closed until the V2 factory and per-position claim flow are fully integrated.
-  // This prevents accidentally creating a new V1 market with legacy percentage-fee rules.
-  throw new Error("New market creation is temporarily paused while the V2 fixed-fee integration is completed. Existing V1 markets remain available.");
-  if (!question || !question.trim()) {
-    throw new Error("Enter a market question before creating the market.");
+  // New markets are V2-only. Never fall back to the legacy percentage-fee factory.
+  if (!addresses.factoryV2) {
+    throw new Error("V2 market creation is not configured. Set VITE_MARKET_FACTORY_V2_ADDRESS after the V2 factory is deployed and verified.");
   }
-
-  const deadlineValue = BigInt(deadline);
-  if (deadlineValue <= BigInt(Math.floor(Date.now() / 1000))) {
-    throw new Error("The market deadline must be in the future.");
-  }
-
-  const factory = await getFactoryContract();
-  const { signer: activeSigner } = await getWalletContext();
-
-  // Read the fee token from the deployed factory itself. This avoids
-  // approving a token address that may differ from the factory's token.
-  const [factoryTokenAddress, creationFee, feeBps] = await Promise.all([
-    factory.token(),
-    factory.CREATION_FEE(),
-    factory.defaultFeeBps(),
-  ]);
-
-  if (!factoryTokenAddress || /^0x0{40}$/i.test(factoryTokenAddress)) {
-    throw new Error("The MarketFactory has no valid APM token configured.");
-  }
-
-  const token = new Contract(factoryTokenAddress, APMTokenABI, activeSigner);
-  const account = await activeSigner.getAddress();
-  const fee = BigInt(creationFee);
-
-  if (fee > 0n) {
-    const [balance, currentAllowance] = await Promise.all([
-      token.balanceOf(account),
-      token.allowance(account, await factory.getAddress()),
-    ]);
-
-    if (BigInt(balance) < fee) {
-      throw new Error(
-        `Insufficient APM token balance for the market creation fee. Required: ${formatUnits(fee, await token.decimals())} APM; available: ${formatUnits(balance, await token.decimals())} APM.`
-      );
-    }
-
-    if (BigInt(currentAllowance) < fee) {
-      const approvalTx = await token.approve(await factory.getAddress(), fee);
-      const approvalReceipt = await approvalTx.wait();
-      if (!approvalReceipt || approvalReceipt.status !== 1) {
-        throw new Error("APM token approval did not complete successfully.");
-      }
-    }
-
-    const confirmedAllowance = await token.allowance(account, await factory.getAddress());
-    if (BigInt(confirmedAllowance) < fee) {
-      throw new Error("APM token allowance is still below the required market creation fee.");
-    }
-  }
-
-  // Simulate first so a contract revert can be reported before asking the
-  // wallet to submit the market-creation transaction.
-  await factory.createMarket.staticCall(question.trim(), deadlineValue, feeBps);
-
-  const tx = await factory.createMarket(question.trim(), deadlineValue, feeBps);
-  const receipt = await tx.wait();
-  if (!receipt || receipt.status !== 1) {
-    throw new Error("The market-creation transaction was not confirmed successfully.");
-  }
-  return receipt;
+  return createV2Market({ question, deadline });
 };
 
 export const getContractAddresses = () => ({ ...addresses });
 
 export const claimWinnings = async (marketId) => {
+  if (await isV2Market(marketId)) throw new Error("V2 claims are position-specific. Select an eligible position to claim.");
   const market = await getWritableMarketContract(marketId);
   const tx = await market.claim();
   return tx.wait();
