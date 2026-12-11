@@ -17,6 +17,8 @@ router.get("/", limiter, async (_req, res) => {
   const key = [
     process.env.BNB_RPC_URL || "",
     process.env.MARKET_FACTORY_ADDRESS || "",
+    process.env.MARKET_FACTORY_V2_ADDRESS || "",
+    process.env.LEADERBOARD_V2_START_BLOCK || "",
     process.env.LEADERBOARD_START_BLOCK || "",
     process.env.LEADERBOARD_CHAIN_ID || "",
     process.env.LEADERBOARD_LOG_CHUNK_SIZE || "",
