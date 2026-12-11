@@ -90,10 +90,22 @@ Status: **PARTIALLY VERIFIED — broader compatibility audit required.**
 9. Complete end-to-end create → stake → deadline → resolve → claim/refund tests, including RPC outage, wallet switching, keeper pause and owner resume.
 10. Final regression and production-readiness review.
 
+### Frontend dependency audit — second repair pass (2026-12-11)
+
+- Updated `vite` from `^5.0.0` to `^8.4.2` and `@vitejs/plugin-react` from `^4.2.0` to `^6.3.1`. Vite 8 requires a compatible plugin line; the project CI Node 22.22.0 satisfies the runtime requirement.
+- Updated `@reown/appkit` and `@reown/appkit-adapter-ethers` together to `^1.8.24`, preserving the existing Ethers v6 adapter/API generation.
+- CI run `48888584154` succeeded: frontend build passed, all 9 frontend utility tests passed, backend syntax and MongoDB integration jobs passed.
+- npm audit is now **9 High, 0 Moderate, 0 Critical**. Vite/esbuild and the prior React Router, ws, and ethers-via-ws findings no longer appear.
+- Root cause of the remaining 9 package findings is one transitive Zod advisory: `GHSA-mrhx-c7xc-m3w5` / CVE-2023-54404. `@reown/appkit-wallet` pins Zod `3.22.4`; GitHub Advisory says the fix is Zod `4.6.6` or later and no patched Zod 3 release exists. The AppKit 2.0.0 wallet package manifest was also inspected and still pins Zod `3.22.4`. Therefore a blind AppKit major upgrade does not solve this finding.
+- Do **not** force Zod 4 over the vendor's Zod 3 dependency without a tested compatibility plan; this is a potentially breaking transitive override and the current CI utility tests do not exercise AppKit wallet schema runtime. Keep this as an explicit vendor-blocked High finding, request upstream fix, and add an AppKit wallet integration test before any override/migration.
+- Vite 8 build emits two `node:worker_threads` browser-externalization warnings from Reown's `ox/tempo` paths and the existing large-bundle warning (~3.87 MB main JS). Build passes, but these are tracked for bundle/runtime review, not treated as resolved performance work.
+- AppKit 1.8.24 wallet connect, account change, BSC testnet chain switch, signing, and disconnect still require browser/manual integration verification with a configured WalletConnect project ID. CI build success alone does not prove live wallet behavior.
+- The Reown findings are package-chain cascade entries for the single Zod issue, not nine independent root causes. Retain the npm audit output and keep the finding open until the vendor dependency is patched or a safe Zod 4 migration is proven.
+
 ## Change and verification log
 
 | Date | Change / evidence | Result |
 |---|---|---|
 | 2026-12-11 | CI Node runtime aligned to 22.22.0 on feature branch | Workflow run 48886137619: all 3 jobs successful |
-| 2026-12-11 | Frontend React Router upgrade to `^7.18.7` and root `ws` override to `^8.23.0` | CI run 48887093921: all 3 jobs successful; frontend build successful; 9 utility tests passed; audit reduced from 15 to 13 (1 moderate, 12 high) then CI run 48887406313 successful; audit now 11 (1 moderate, 10 high) |
+| 2026-12-11 | Frontend React Router + ws repair | CI run 48887093921 and 48887406313 successful; 9 utility tests passed; audit reduced from 15 to 11 |\n| 2026-12-11 | Reown 1.8.24 + Vite 8.4.2 / plugin-react 6.3.1 | CI run 48888584154 successful; frontend build + 9 utility tests + backend/Mongo integration passed; audit now 9 High, all cascading from vendor-pinned Zod 3.22.4 |
 | 2026-12-11 | Compared `main` and feature branch refs | Distinct SHAs; no merge or production deployment |
