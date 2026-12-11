@@ -16,6 +16,7 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run build
+      - run: node --test src/utils/*.test.js
 
   backend-syntax:
     runs-on: ubuntu-latest
