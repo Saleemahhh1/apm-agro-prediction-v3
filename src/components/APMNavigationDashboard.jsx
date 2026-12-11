@@ -230,6 +230,7 @@ function WatchlistPanel({ account, profile, markets }) {
   useEffect(() => {
     let active = true;
     const sequence = ++requestSequence.current;
+    setBusy(false);
     setSaved(() => {
       if (!storageKey) return [];
       try {
