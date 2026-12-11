@@ -12,6 +12,8 @@ test("normalizes the four statuses emitted by the PredictionMarket contract", ()
 test("normalizes known closed and resolved variants without opening them", () => {
   assert.equal(normalizeMarketStatus("Closed"), "Closed");
   assert.equal(normalizeMarketStatus("Expired"), "Closed");
+  assert.equal(normalizeMarketStatus("Awaiting Resolution"), "Closed");
+  assert.equal(normalizeMarketStatus("awaiting_resolution"), "Closed");
   assert.equal(normalizeMarketStatus("MarketResolved"), "Resolved");
 });
 
