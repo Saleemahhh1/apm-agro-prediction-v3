@@ -116,6 +116,7 @@ export async function createV2Market({ question, deadline }) {
   }
   // V2 createMarket(question, deadline) has no creation fee and needs no token approval.
   await factory.createMarket.staticCall(question.trim(), deadlineValue);
+  await assertActiveWallet(await signer.getAddress());
   const tx = await factory.createMarket(question.trim(), deadlineValue);
   const receipt = await tx.wait();
   if (!receipt || receipt.status !== 1) throw new Error("V2 market creation transaction was not confirmed.");
