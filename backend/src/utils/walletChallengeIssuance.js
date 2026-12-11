@@ -14,7 +14,7 @@ function buildChallenge({ accountId, nonce, purpose, now }) {
     `Account: ${accountId}`,
     `Nonce: ${nonce}`,
     `Issued At: ${now.toISOString()}`
-  ].join("\\n");
+  ].join("\n");
 }
 
 export async function issueWalletLinkChallenge({ UserModel, userId, now = new Date(), nonce = makeNonce() }) {
