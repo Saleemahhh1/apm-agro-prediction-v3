@@ -411,7 +411,7 @@ export const resolveMarket = async (marketId, outcome) => {
   const factory = await getFactoryContract();
   const market = await getWritableMarketContract(marketId);
   const choice = outcome === "YES" ? await market.YES() : await market.NO();
-  await assertActiveWallet(await (await getWalletContext()).signer.getAddress());
+  await assertActiveWallet(await market.runner.getAddress());
   const tx = await factory.resolveMarket(marketId, choice);
   return tx.wait();
 };
@@ -429,7 +429,7 @@ export const getContractAddresses = () => ({ ...addresses });
 export const claimWinnings = async (marketId) => {
   if (await isV2Market(marketId)) throw new Error("V2 claims are position-specific. Select an eligible position to claim.");
   const market = await getWritableMarketContract(marketId);
-  await assertActiveWallet(await (await getWalletContext()).signer.getAddress());
+  await assertActiveWallet(await market.runner.getAddress());
   const tx = await market.claim();
   return tx.wait();
 };
