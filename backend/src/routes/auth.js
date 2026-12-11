@@ -8,6 +8,7 @@ import { requireAuth } from "../middleware/requireAuth.js";
 import { getCountryCurrency } from "../config/countryCurrencies.js";
 import { verifyWalletOwnership } from "../utils/walletVerification.js";
 import { revokeSessionToken } from "../utils/sessionRevocation.js";
+import { rollbackIssuedCredential } from "../utils/issuedCredentialRollback.js";
 
 const router = Router();
 const cookieName = () => process.env.COOKIE_NAME || "apm_session";
@@ -136,11 +137,15 @@ router.post("/resend-verification", async (req, res, next) => {
         html: `<p>Please confirm your APM-Agro email address.</p><p><a href="${link}">Confirm email address</a></p><p>This link expires in ${minutes("EMAIL_TOKEN_TTL_MINUTES", 30)} minutes.</p>`
       });
     } catch (emailError) {
-      // Roll back only this request's token, never a newer request's token.
-      await User.updateOne(
-        { _id: issuedUser._id, emailVerificationTokenHash: issuedTokenHash },
-        { $unset: { emailVerificationTokenHash: "", emailVerificationExpiresAt: "", emailVerificationLastSentAt: "" } }
-      );
+      // Revoke only this request's token; retain the cooldown to prevent
+      // repeated delivery failures from bypassing the database-backed limit.
+      await rollbackIssuedCredential({
+        UserModel: User,
+        userId: issuedUser._id,
+        credentialHash: issuedTokenHash,
+        hashField: "emailVerificationTokenHash",
+        expiryField: "emailVerificationExpiresAt"
+      });
       throw emailError;
     }
     return res.json({ message });
@@ -219,11 +224,14 @@ router.post("/forgot-password", async (req, res, next) => {
         html: `<p>We received a request to reset your APM-Agro password.</p><p><a href="${link}">Reset password</a></p><p>This link expires in ${minutes("PASSWORD_RESET_TTL_MINUTES", 30)} minutes. If you did not request this, ignore this email.</p>`
       });
     } catch (emailError) {
-      // Roll back only this request's token; a concurrent newer request wins.
-      await User.updateOne(
-        { _id: issuedUser._id, passwordResetTokenHash: issuedTokenHash },
-        { $unset: { passwordResetTokenHash: "", passwordResetExpiresAt: "", passwordResetLastSentAt: "" } }
-      );
+      // Revoke only this request's token; retain the cooldown after delivery failure.
+      await rollbackIssuedCredential({
+        UserModel: User,
+        userId: issuedUser._id,
+        credentialHash: issuedTokenHash,
+        hashField: "passwordResetTokenHash",
+        expiryField: "passwordResetExpiresAt"
+      });
       throw emailError;
     }
     return res.json({ message: responseMessage });
@@ -299,14 +307,15 @@ router.post("/password-change/request", requireAuth, async (req, res, next) => {
         html: `<p>You requested to change your APM-Agro account password.</p><p>Your verification code is <strong style="font-size:24px;letter-spacing:4px">${code}</strong>.</p><p>This code expires in 10 minutes and can be used once. If you did not request this, secure your account and ignore this email.</p>`
       });
     } catch (emailError) {
-      // Do not erase a newer OTP created by another request.
-      await User.updateOne(
-        { _id: issuedUser._id, passwordChangeOtpHash: issuedOtpHash },
-        {
-          $unset: { passwordChangeOtpHash: "", passwordChangeOtpExpiresAt: "", passwordChangeOtpLastSentAt: "" },
-          $set: { passwordChangeOtpAttempts: 0 }
-        }
-      );
+      // Revoke only this OTP and preserve its cooldown after delivery failure.
+      await rollbackIssuedCredential({
+        UserModel: User,
+        userId: issuedUser._id,
+        credentialHash: issuedOtpHash,
+        hashField: "passwordChangeOtpHash",
+        expiryField: "passwordChangeOtpExpiresAt",
+        setFields: { passwordChangeOtpAttempts: 0 }
+      });
       throw emailError;
     }
     return res.json({ message: "A six-digit verification code has been sent to your registered email address." });
