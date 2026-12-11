@@ -46,8 +46,8 @@ export default function MarketCard({ market }) {
 
       {/* Outcome & Prices */}
       <div className="flex justify-between mb-2">
-        <div className="text-green-400 font-semibold">YES: {market.yesPrice} APM</div>
-        <div className="text-red-400 font-semibold">NO: {market.noPrice} APM</div>
+        <div className="text-green-400 font-semibold">YES: {Number(market.yesPrice).toFixed(1)}%</div>
+        <div className="text-red-400 font-semibold">NO: {Number(market.noPrice).toFixed(1)}%</div>
       </div>
 
       {/* Live Price */}
