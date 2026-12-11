@@ -197,16 +197,22 @@ router.post("/reset-password", async (req, res, next) => {
     const password = String(req.body?.password || "");
     if (password.length < 10) return res.status(400).json({ message: "Password must contain at least 10 characters." });
     if (Buffer.byteLength(password, "utf8") > 72) return res.status(400).json({ message: "Password must not exceed 72 UTF-8 bytes." });
-    const user = await User.findOne({
-      passwordResetTokenHash: hashToken(token),
-      passwordResetExpiresAt: { $gt: new Date() }
-    }).select("+passwordResetTokenHash +passwordResetExpiresAt");
-    if (!user) return res.status(400).json({ message: "This password reset link is invalid or has expired." });
-    user.passwordHash = await bcrypt.hash(password, 12);
-    user.sessionVersion = (user.sessionVersion || 0) + 1;
-    user.passwordResetTokenHash = undefined;
-    user.passwordResetExpiresAt = undefined;
-    await user.save();
+    const passwordHash = await bcrypt.hash(password, 12);
+    // Consume the reset token and update the password in one atomic database
+    // operation. Concurrent requests using the same link cannot both succeed.
+    const user = await User.findOneAndUpdate(
+      {
+        passwordResetTokenHash: hashToken(token),
+        passwordResetExpiresAt: { $gt: new Date() }
+      },
+      {
+        $set: { passwordHash },
+        $inc: { sessionVersion: 1 },
+        $unset: { passwordResetTokenHash: "", passwordResetExpiresAt: "" }
+      },
+      { new: true, runValidators: true }
+    );
+    if (!user) return res.status(400).json({ message: "This password reset link is invalid, expired, or has already been used." });
     res.clearCookie(cookieName(), { ...cookieOptions(), maxAge: undefined });
     return res.json({ message: "Password updated. You can now sign in." });
   } catch (error) { next(error); }
