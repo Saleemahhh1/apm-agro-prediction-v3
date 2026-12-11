@@ -120,7 +120,43 @@ export async function createV2Market({ question, deadline }) {
   const tx = await factory.createMarket(question.trim(), deadlineValue);
   const receipt = await tx.wait();
   if (!receipt || receipt.status !== 1) throw new Error("V2 market creation transaction was not confirmed.");
-  return receipt;
+
+  const factoryAddressOnChain = await factory.getAddress();
+  const createdEvents = receipt.logs
+    .filter(log => String(log.address).toLowerCase() === factoryAddressOnChain.toLowerCase())
+    .map(log => {
+      try { return factory.interface.parseLog(log); } catch { return null; }
+    })
+    .filter(event => event?.name === "MarketCreated");
+  if (createdEvents.length !== 1) throw new Error("Market creation receipt did not contain exactly one event from the configured V2 factory.");
+
+  const created = createdEvents[0].args;
+  const marketAddress = String(created.marketAddress);
+  const creator = await signer.getAddress();
+  if (!/^0x[0-9a-fA-F]{40}$/.test(marketAddress) || /^0x0{40}$/i.test(marketAddress)) {
+    throw new Error("V2 factory emitted an invalid market address.");
+  }
+  if (String(created.question) !== question.trim() || String(created.creator).toLowerCase() !== creator.toLowerCase() || BigInt(created.deadline) !== deadlineValue) {
+    throw new Error("V2 MarketCreated event does not match the requested market details and creator.");
+  }
+  if (!(await factory.isMarket(marketAddress)) || await getReadProvider().getCode(marketAddress) === "0x") {
+    throw new Error("New market is not deployed and registered in the configured V2 factory.");
+  }
+
+  const deployedMarket = new Contract(marketAddress, PredictionMarketV2ABI, getReadProvider());
+  const [deployedFactory, deployedToken, deployedOwner, deployedDeadline, deployedQuestion] = await Promise.all([
+    deployedMarket.factory(), deployedMarket.token(), deployedMarket.owner(), deployedMarket.deadline(), deployedMarket.question()
+  ]);
+  if (
+    String(deployedFactory).toLowerCase() !== factoryAddressOnChain.toLowerCase() ||
+    String(deployedToken).toLowerCase() !== String(factoryToken).toLowerCase() ||
+    String(deployedOwner).toLowerCase() !== creator.toLowerCase() ||
+    BigInt(deployedDeadline) !== deadlineValue ||
+    String(deployedQuestion) !== question.trim()
+  ) {
+    throw new Error("New V2 market identity does not match the factory, token, creator, question, and deadline.");
+  }
+  return { ...receipt, marketAddress };
 }
 
 export async function stakeOnV2Market(marketAddress, outcome, amount) {
