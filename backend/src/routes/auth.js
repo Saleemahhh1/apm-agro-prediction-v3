@@ -151,15 +151,19 @@ router.get("/verify-email", async (req, res, next) => {
   try {
     const token = String(req.query.token || "");
     if (!token) return res.redirect(`${frontend()}/?emailVerification=invalid`);
-    const user = await User.findOne({
-      emailVerificationTokenHash: hashToken(token),
-      emailVerificationExpiresAt: { $gt: new Date() }
-    }).select("+emailVerificationTokenHash +emailVerificationExpiresAt");
+    const user = await User.findOneAndUpdate(
+      {
+        emailVerificationTokenHash: hashToken(token),
+        emailVerificationExpiresAt: { $gt: new Date() },
+        emailVerifiedAt: null
+      },
+      {
+        $set: { emailVerifiedAt: new Date() },
+        $unset: { emailVerificationTokenHash: "", emailVerificationExpiresAt: "", emailVerificationLastSentAt: "" }
+      },
+      { new: true, runValidators: true }
+    );
     if (!user) return res.redirect(`${frontend()}/?emailVerification=expired`);
-    user.emailVerifiedAt = new Date();
-    user.emailVerificationTokenHash = undefined;
-    user.emailVerificationExpiresAt = undefined;
-    await user.save();
     return res.redirect(`${frontend()}/?emailVerification=success`);
   } catch (error) { next(error); }
 });
@@ -510,7 +514,12 @@ router.delete("/account", requireAuth, async (req, res, next) => {
     if (!user) return res.status(404).json({ message: "APM account not found." });
     const validPassword = await bcrypt.compare(password, user.passwordHash);
     if (!validPassword) return res.status(401).json({ message: "The current password is incorrect. No account data was deleted." });
-    await User.deleteOne({ _id: user._id });
+    // Match the verified password hash so a concurrent password change
+    // cannot be followed by deletion authorized with the previous password.
+    const deletion = await User.deleteOne({ _id: user._id, passwordHash: user.passwordHash });
+    if (!deletion.deletedCount) {
+      return res.status(409).json({ message: "Your account credentials changed during this request. Sign in again and retry account deletion." });
+    }
     res.clearCookie(cookieName(), { ...cookieOptions(), maxAge: undefined });
     return res.json({ message: "Your APM account data has been deleted. Your blockchain wallet and on-chain assets are not deleted or recoverable by APM." });
   } catch (error) { next(error); }
@@ -527,13 +536,24 @@ router.delete("/wallet-link", requireAuth, async (req, res, next) => {
     if (!(await bcrypt.compare(password, user.passwordHash))) {
       return res.status(401).json({ message: "The current APM account password is incorrect. The wallet remains linked." });
     }
-    user.walletAddress = undefined;
-    user.walletLinkNonceHash = undefined;
-    user.walletLinkNonceExpiresAt = undefined;
-    user.walletLoginNonceHash = undefined;
-    user.walletLoginNonceExpiresAt = undefined;
-    await user.save();
-    return res.json({ message: "Wallet unlinked from this APM account.", user: publicUser(user) });
+    // Compare-and-update prevents a password reset racing with this action.
+    const unlinkedUser = await User.findOneAndUpdate(
+      { _id: user._id, passwordHash: user.passwordHash },
+      {
+        $unset: {
+          walletAddress: "",
+          walletLinkNonceHash: "",
+          walletLinkNonceExpiresAt: "",
+          walletLoginNonceHash: "",
+          walletLoginNonceExpiresAt: ""
+        }
+      },
+      { new: true, runValidators: true }
+    );
+    if (!unlinkedUser) {
+      return res.status(409).json({ message: "Your account credentials changed during this request. Sign in again and retry wallet unlinking." });
+    }
+    return res.json({ message: "Wallet unlinked from this APM account.", user: publicUser(unlinkedUser) });
   } catch (error) { next(error); }
 });
 
