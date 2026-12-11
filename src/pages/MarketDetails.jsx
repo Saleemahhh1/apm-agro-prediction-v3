@@ -111,16 +111,25 @@ export default function MarketDetails({ account: connectedAccount }) {
 
       <div className="rounded-xl bg-darkBg/50 border border-white/10 p-4 mb-6">
         <p className="text-white/70">Total pool: <strong className="text-white">{market.totalLiquidity.toLocaleString()} APM</strong></p>
+        {status === "Resolved" && (
+          <p className="mt-2 text-sm text-apmGold">
+            {market.refundMode ? "Resolution: Refund" : `Winning outcome: ${market.winningChoice === 1 ? "YES" : "NO"}`}
+          </p>
+        )}
         <p className="text-xs text-white/40 mt-1">Displayed YES/NO percentages are calculated from the current on-chain pools; they are not guaranteed payout odds.</p>
       </div>
 
       {isAuthorizedResolver && <ResolvePanel marketId={id} status={status} onResolved={refreshMarket} />}
       {status === "Resolved" && account && (
         <div className="mt-6 rounded-xl border border-apmGold/30 bg-apmGold/5 p-5">
-          <h3 className="font-semibold mb-2">Winning position?</h3>
-          <p className="text-sm text-white/60 mb-3">If your stake is eligible and has not already been claimed, you can claim it from the market contract.</p>
+          <h3 className="font-semibold mb-2">{market.refundMode ? "Refund available" : "Winning position?"}</h3>
+          <p className="text-sm text-white/60 mb-3">
+            {market.refundMode
+              ? "This market entered refund mode. Eligible positions can recover their original stake."
+              : "If your wallet owns an eligible winning position that has not already been claimed, you can claim it from the market contract."}
+          </p>
           <button onClick={handleClaim} disabled={claiming} className="px-5 py-2 bg-apmGold text-darkBg rounded font-semibold disabled:opacity-50">
-            {claiming ? "Claiming..." : "Claim winnings"}
+            {claiming ? "Processing..." : market.refundMode ? "Claim refund" : "Claim winnings"}
           </button>
         </div>
       )}
