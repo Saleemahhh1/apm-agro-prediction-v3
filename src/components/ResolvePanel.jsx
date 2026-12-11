@@ -5,7 +5,7 @@ export default function ResolvePanel({ marketId, status, onResolved }) {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(null);
 
-  if (status !== "Open")
+  if (status !== "Open" && status !== "Closed")
     return (
       <div className="p-4 bg-darkBg/40 border border-white/10 rounded-xl mt-8">
         <p className="text-white/60">Market is already resolved or closed.</p>
@@ -29,7 +29,8 @@ export default function ResolvePanel({ marketId, status, onResolved }) {
 
   return (
     <div className="p-6 bg-black/30 border border-white/10 rounded-2xl mt-10">
-      <h3 className="text-lg font-bold mb-4">Resolve Market</h3>
+      <h3 className="text-lg font-bold mb-2">Resolve Market</h3>
+      {status === "Closed" && <p className="mb-4 text-xs text-apmGold">The deadline has passed. Select the verified outcome to resolve this market.</p>}
 
       <div className="flex gap-4 mb-4">
         <button
