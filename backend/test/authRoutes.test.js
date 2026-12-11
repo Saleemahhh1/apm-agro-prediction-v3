@@ -96,7 +96,13 @@ test("failed reset-email delivery revokes only its token and retains cooldown", 
     rollback = { filter, update };
     return { modifiedCount: 1 };
   });
-  t.mock.method(globalThis, "fetch", async () => new Response("provider detail must not leak", { status: 503 }));
+  const originalFetch = globalThis.fetch.bind(globalThis);
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    if (String(url).startsWith("https://api.resend.com/emails")) {
+      return new Response("provider detail must not leak", { status: 503 });
+    }
+    return originalFetch(url, options);
+  });
   const base = await withServer(t);
   const response = await fetch(`${base}/api/auth/forgot-password`, {
     method: "POST",
