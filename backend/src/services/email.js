@@ -19,8 +19,9 @@ export async function sendEmail({ to, subject, html }) {
   });
 
   if (!response.ok) {
-    const detail = await response.text();
-    console.error("Resend email error:", response.status, detail);
+    // Consume the provider response without logging recipient or message details.
+    await response.text();
+    console.error("Resend email delivery failed with status:", response.status);
     throw new Error("Unable to send email at this time");
   }
   return response.json();
