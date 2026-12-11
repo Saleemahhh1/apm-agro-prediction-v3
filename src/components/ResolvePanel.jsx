@@ -1,14 +1,31 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { resolveMarket } from "../utils/contractHelpers";
 
-export default function ResolvePanel({ marketId, status, onResolved }) {
+export default function ResolvePanel({ marketId, status, deadline, onResolved }) {
   const [loading, setLoading] = useState(false);
   const [selected, setSelected] = useState(null);
+  const [now, setNow] = useState(Date.now());
+  const validDeadline = Number.isFinite(Number(deadline)) && Number(deadline) > 0;
+  const deadlinePassed = validDeadline && now >= Number(deadline) * 1000;
 
-  if (status !== "Open" && status !== "Closed")
+  useEffect(() => {
+    if (!validDeadline || deadlinePassed) return undefined;
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, [validDeadline, deadlinePassed]);
+
+  if (status === "Open" && !deadlinePassed) {
     return (
       <div className="p-4 bg-darkBg/40 border border-white/10 rounded-xl mt-8">
-        <p className="text-white/60">Market is already resolved or closed.</p>
+        <p className="text-white/60">Resolution is unavailable until the market deadline has passed.</p>
+      </div>
+    );
+  }
+
+  if (!validDeadline || (status !== "Open" && status !== "Closed"))
+    return (
+      <div className="p-4 bg-darkBg/40 border border-white/10 rounded-xl mt-8">
+        <p className="text-white/60">{!validDeadline ? "Resolution is disabled because the market deadline could not be verified." : "Market is already resolved or closed."}</p>
       </div>
     );
 
